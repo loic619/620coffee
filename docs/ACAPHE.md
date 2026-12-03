@@ -131,7 +131,11 @@ and CPU/IO/memory priority over CI jobs.
    `shadow:vietnam_last`, `shadow:acaphe_worker_heartbeat`, ... and never a
    production key (unit-tested). Compare with production:
    `python deploy/vps/compare_shadow.py` (same contract months, last, bid/ask,
-   volume, VN prices, at matching observation times).
+   volume, VN prices, at matching observation times). With a single acaphe
+   account keep shadow runs short (see "Concurrent sessions"): the
+   2026-12-03 run (27 min) gave a structurally identical payload (same 14
+   contracts, no null/number mismatches, 106/112 fields equal at a 26 s
+   observation gap).
 2. **Cutover** (one coordinated change, market closed preferably):
    1. disable `poll-acaphe-quotes.yml` (`gh workflow disable`) and pause the
       cron-job.org jobs that dispatch it;
@@ -147,14 +151,27 @@ and CPU/IO/memory priority over CI jobs.
 
 ### Concurrent sessions
 
-Acaphe answers a rejected session with HTTP 200 `No Permission`. Whether an
-account may hold more than one session is not documented by acaphe; the
-shadow run measures it (see the evidence section of the VPS PR and
-`docs/infra` in 619). If a second login invalidates the first, the VPS worker
-and the GitHub poller (and 619's `1.10 tradespread` workflow, and a person
-logged in with the same account in a browser) knock each other out: then do
-not run shadow and production writers together, cut over directly, and move
-`1.10` to its own credentials or onto the worker's session.
+Acaphe answers a rejected session with HTTP 200 `No Permission`.
+
+**Measured 2026-12-03: an account holds one session at a time; a new login
+invalidates the previous one.** During the shadow run (VPS worker, 30 s,
+17:20-17:47 UTC) the worker's session was rejected twice, at 17:31:56 and
+17:46:31, each time within one second of the end of a production
+`poll-acaphe-quotes.yml` tick (17:31:55, 17:46:30), which logs in afresh.
+Session ages at rejection were 605 s and 875 s, and another session lived
+631 s+ untouched, so a fixed lifetime does not explain it. This is also the
+mechanism behind the PR #28 session-reuse failures.
+
+Consequences:
+
+- the VPS worker and the GitHub poller (and 619's `1.10 tradespread`
+  workflow, and a person logged in with the same account in a browser) knock
+  each other out. A long shadow run against production is not possible with
+  one account: every worker re-login degrades production's own session;
+- cut over directly (below), market closed preferably, rollback ready;
+- move `1.10 tradespread` to its own credentials or onto the worker's data
+  (`live_quotes` already carries the spreads) before or at cutover;
+- with a second acaphe account, a parallel shadow becomes possible again.
 
 ### Licensing and permitted use - to confirm before production and before raising the rate
 

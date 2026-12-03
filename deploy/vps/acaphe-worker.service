@@ -1,0 +1,63 @@
+# Acaphe Quote Engine V2 - permanent acquisition worker (620coffee).
+# Installed by deploy/vps/install-acaphe-worker.sh; see docs/ACAPHE.md.
+[Unit]
+Description=Acaphe Quote Engine V2 (live_quotes / vietnam_last writer)
+Documentation=https://github.com/loic619/620coffee/blob/main/docs/ACAPHE.md
+After=network-online.target
+Wants=network-online.target
+# Give up restarting only after 10 crashes in 10 minutes (then the VPS
+# health timer reports the failed unit).
+StartLimitIntervalSec=600
+StartLimitBurst=10
+
+[Service]
+Type=simple
+User=acaphe
+Group=acaphe
+WorkingDirectory=/srv/acaphe/620coffee/fetch
+# Secrets and settings: root-owned 0600 file, read by systemd before it drops
+# privileges. The GitHub runner user cannot read it.
+EnvironmentFile=/etc/coffee-vps/acaphe.env
+Environment=PYTHONUNBUFFERED=1
+Environment=ACAPHE_STATE_DIR=/srv/acaphe/state
+Environment=HOME=/srv/acaphe/state/home
+Environment=PLAYWRIGHT_BROWSERS_PATH=/srv/acaphe/ms-playwright
+ExecStart=/srv/acaphe/venv/bin/python -m scraper.acaphe_worker
+Restart=always
+RestartSec=10
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+# Priority over CI: the runner has CPUWeight=50, IOWeight=50, OOMScoreAdjust=300.
+CPUWeight=1000
+IOWeight=500
+Nice=-5
+MemoryMin=256M
+MemoryHigh=1G
+MemoryMax=1536M
+OOMScoreAdjust=-500
+TasksMax=512
+
+# Hardening. No MemoryDenyWriteExecute: Chromium's JIT needs W+X pages.
+NoNewPrivileges=yes
+UMask=0077
+ProtectSystem=strict
+ReadWritePaths=/srv/acaphe/state
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

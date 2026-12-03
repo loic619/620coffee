@@ -1,0 +1,3 @@
+
+# VPS deployment files run on Linux: keep LF line endings.
+deploy/vps/** text eol=lf

@@ -149,6 +149,38 @@ and CPU/IO/memory priority over CI jobs.
    The `--once` path is untouched by V2 and keeps working. Never run both
    writers against production keys at once.
 
+### Upstash cost by polling rate
+
+Worker commands, from the code's cadences: heartbeat `SET` + lease `EVAL`
+every 30 s whatever the market (4/min, 24/7 = ~175k/month); one `live_quotes`
+write per changed snapshot (at least one per 60 s) inside the futures window
+(Mon-Fri 08:00-20:00 UTC, ~15,640 min/month); `vietnam_last` a few per hour
+in the VN window (negligible). Cross-check: the 2026-12-03 shadow run
+measured 6.8 commands/min at 30 s (210 commands in 31 min, worker counter).
+
+Worst case (prices change at every poll), per month:
+
+| Poll | Worker commands | `live_quotes` writes x ~4 kB | Browser `/api/live` poll per visible tab |
+|---|---|---|---|
+| 30 s | ~207k | ~0.13 GB | 15 s (240 `MGET`/tab-hour) |
+| 10 s | ~270k | ~0.4 GB | 5 s (720/tab-hour) |
+| 5 s | ~363k | ~0.75 GB | 5 s (720/tab-hour) |
+| 1 s | ~1.11M | ~3.8 GB | 5 s (720/tab-hour) |
+
+Readers: each open, visible 619 Live Quotes tab costs one `MGET` per poll
+(hidden tabs pause). Example: 5 people x 4 h/day x 21.7 weekdays = 434
+tab-hours = ~104k commands/month at a 30 s worker, ~312k at 10 s or faster.
+
+Upstash list prices (upstash.com/pricing/redis, read 2026-12-03): free tier
+500k commands/month and 10 GB bandwidth; pay-as-you-go $0.20 per 100k
+commands, 200 GB bandwidth/month included, then $0.03/GB. So a 30 s worker
+plus the example readers (~311k) fits the free tier; at 1 s it is ~1.4M
+commands, about $2.85/month pay-as-you-go. Bandwidth is not a cost driver at
+any rate. Check the account's plan and the existing consumers (GitHub
+poller, other keys) before raising the rate. To poll fast without writing
+fast, set `ACAPHE_MIN_PUBLISH_INTERVAL_S` (e.g. 5): writes are then capped
+whatever the poll rate.
+
 ### Concurrent sessions
 
 Acaphe answers a rejected session with HTTP 200 `No Permission`.

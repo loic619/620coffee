@@ -113,6 +113,11 @@ class Config:
     vn_refresh_s: float = 900.0         # re-write an unchanged vietnam_last this often
     vn_check_s: float = 900.0           # stale-VN evaluation cadence
     min_relogin_interval_s: float = 120.0
+    # acaphe holds ONE session per account (measured 2026-12-03): a working
+    # session rejected means another login of the same account (619's 1.10
+    # tradespread job, a person in a browser). Yield this long before logging
+    # back in, so that other reader can finish instead of being kicked in turn.
+    yield_on_takeover_s: float = 90.0
     max_backoff_s: float = 900.0
     lease_ttl_s: float = 90.0
     connect_timeout_s: float = 5.0
@@ -135,6 +140,7 @@ class Config:
         c.refresh_unchanged_s = _env_float("ACAPHE_REFRESH_UNCHANGED_S", c.refresh_unchanged_s, 1.0)
         c.min_publish_interval_s = _env_float("ACAPHE_MIN_PUBLISH_INTERVAL_S", c.min_publish_interval_s)
         c.vn_refresh_s = _env_float("ACAPHE_VN_REFRESH_S", c.vn_refresh_s, 30.0)
+        c.yield_on_takeover_s = _env_float("ACAPHE_YIELD_ON_TAKEOVER_S", c.yield_on_takeover_s, 0.0)
         c.min_relogin_interval_s = _env_float("ACAPHE_MIN_RELOGIN_INTERVAL_S", c.min_relogin_interval_s, 30.0)
         c.max_backoff_s = _env_float("ACAPHE_MAX_BACKOFF_S", c.max_backoff_s, 30.0)
         c.capture_raw_every_s = _env_float("ACAPHE_CAPTURE_RAW_EVERY_S", 0.0)
@@ -313,7 +319,7 @@ class AcapheWorker:
         self.lease_held = False
         self.seq_guard = True
         self.state = "starting"
-        self.stats = {"polls": 0, "ok": 0, "logins": 0, "session_rejections": 0, "publishes": 0,
+        self.stats = {"polls": 0, "ok": 0, "logins": 0, "session_rejections": 0, "takeovers": 0, "publishes": 0,
                       "refreshes": 0, "vn_publishes": 0, "degraded": 0, "bytes_in": 0,
                       "failures": {}, "session_lifetimes_s": []}
         self.latency_ms: list[float] = []
@@ -437,6 +443,11 @@ class AcapheWorker:
                 # not an expired session. Back off hard instead of looping.
                 self.state = "auth_failed"
                 return self._fail("auth_after_login", base=300)
+            if self.session_ok_polls > 0 and self.cfg.yield_on_takeover_s > 0:
+                # A session that worked was taken over by another login.
+                self.stats["takeovers"] += 1
+                log("session_taken_over", yield_s=self.cfg.yield_on_takeover_s)
+                return self.cfg.yield_on_takeover_s
             return min(interval, 5.0)
         if out.kind != "ok":
             base = {"rate_limited": 60, "forbidden": 300}.get(out.kind, max(interval, 5))

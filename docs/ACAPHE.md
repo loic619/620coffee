@@ -201,8 +201,13 @@ Consequences:
   each other out. A long shadow run against production is not possible with
   one account: every worker re-login degrades production's own session;
 - cut over directly (below), market closed preferably, rollback ready;
-- move `1.10 tradespread` to its own credentials or onto the worker's data
-  (`live_quotes` already carries the spreads) before or at cutover;
+- `1.10 tradespread` (3 reads per weekday) reads pages the worker does not
+  (the traded tape), so it keeps its own login. The worker yields to it:
+  when a session that was working is rejected, it waits
+  `ACAPHE_YIELD_ON_TAKEOVER_S` (90 s) before logging back in, so the
+  tradespread read completes instead of being kicked in turn (cost: about
+  2 min without updates, 3 times a day). A second acaphe account for 1.10
+  would remove the gap;
 - with a second acaphe account, a parallel shadow becomes possible again.
 
 ### Licensing and permitted use - to confirm before production and before raising the rate

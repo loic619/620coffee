@@ -214,6 +214,19 @@ def test_rejected_session_triggers_exactly_one_relogin(tmp_path):
     assert w.stats["session_lifetimes_s"] == [305]
 
 
+def test_working_session_taken_over_yields_before_relogin(tmp_path):
+    # One session per account: a working session rejected = another login
+    # (619's 1.10 tradespread). Yield, so that reader finishes unkicked.
+    answers = [FakeResp(200, rows()), FakeResp(200, "No Permission"), FakeResp(200, rows())]
+    w, clock, logins = make(tmp_path, answers, yield_on_takeover_s=90)
+    w.poll_once(); clock.t += 30
+    delay = w.poll_once()
+    assert delay == 90 and len(logins) == 1 and w.stats["takeovers"] == 1
+    clock.t += delay
+    w.poll_once()
+    assert len(logins) == 2 and w.state == "live"
+
+
 def test_relogin_is_spaced_by_min_relogin_interval(tmp_path):
     answers = [FakeResp(200, "No Permission")] * 4
     w, clock, logins = make(tmp_path, answers, min_relogin_interval_s=120)

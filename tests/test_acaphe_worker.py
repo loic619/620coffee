@@ -133,7 +133,8 @@ def make(tmp_path, answers, t=FUTURES_TS, logins=None, redis=None, **cfg):
 
     c = aw.Config(state_dir=tmp_path / "state", worker_id="test-worker", **cfg)
     w = aw.AcapheWorker(c, redis or FakeRedis(), http=FakeHTTP(answers), login=login,
-                        clock=clock, sleeper=lambda s: None, rng=random.Random(0))
+                        clock=clock, sleeper=lambda s: setattr(clock, "t", clock.t + s),
+                        rng=random.Random(0))
     w.renew_lease()
     return w, clock, login_calls
 
@@ -393,6 +394,24 @@ def test_graceful_shutdown_releases_lease_and_reports_stopped(tmp_path):
     assert w.run() == 0
     assert redis.lease_owner is None
     assert json.loads(redis.store["acaphe_worker_heartbeat"])["state"] == "stopped"
+
+
+def test_long_idle_wait_keeps_heartbeat_and_lease_alive(tmp_path):
+    # Idle/backoff delays (300-900 s) exceed the heartbeat TTL (180 s) and the
+    # lease TTL (90 s): the wait must heartbeat in between, or a quiet night
+    # reads as "disconnected" and the VPS health check alarms.
+    redis = FakeRedis()
+    w, clock, _ = make(tmp_path, [], redis=redis, heartbeat_s=30)
+    t0 = clock.t
+    w.heartbeat(force=True)
+    beats = []
+    real = w.heartbeat
+    w.heartbeat = lambda *a, **k: (beats.append(clock.t), real(*a, **k))
+    w._wait_until(t0 + 900)
+    assert clock.t == t0 + 900
+    gaps = [b - a for a, b in zip([t0] + beats, beats + [clock.t])]
+    assert max(gaps) <= 30, gaps
+    assert sum(1 for c in redis.log if c[0] == "EVAL") >= 29   # lease renewed throughout
 
 
 def test_loop_survives_an_unexpected_exception(tmp_path):

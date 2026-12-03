@@ -668,13 +668,25 @@ class AcapheWorker:
                 log("iteration_crashed", "error", error=repr(e)[:300])
                 delay = self._fail("crash", base=30)
             self.heartbeat()
-            # Fixed-rate scheduling without overlap: the next request starts
-            # `delay` after this one started, or immediately if it ran long.
-            remaining = delay - (self.clock() - started)
-            if remaining > 0:
-                self._sleep(remaining)
+            self._wait_until(started + delay)
         self.shutdown()
         return 0
+
+    def _wait_until(self, deadline: float) -> None:
+        """Fixed-rate scheduling without overlap: the next request starts
+        `delay` after this one started, or immediately if it ran long.
+
+        Long waits (idle 300 s, backoff up to 900 s) are cut into slices of
+        at most `heartbeat_s` with a heartbeat after each, so the heartbeat
+        key (TTL 180 s) and the lease (90 s) never lapse between polls: a
+        quiet night must read as "closed", not "disconnected"."""
+        while not self.stop.is_set():
+            remaining = deadline - self.clock()
+            if remaining <= 0:
+                return
+            self._sleep(min(remaining, self.cfg.heartbeat_s))
+            if self.clock() < deadline:
+                self.heartbeat()
 
     def shutdown(self) -> None:
         log("worker_stop", polls=self.stats["polls"], logins=self.stats["logins"])

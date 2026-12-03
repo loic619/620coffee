@@ -71,3 +71,114 @@ This repository is public, so the workflow triggers on `schedule` and
 `env:`, never a step-level `if:`. Both are asserted in
 `tests/test_workflows.py`. The `if: ${{ secrets.X != '' }}` form is not a soft
 failure: GitHub rejects the entire workflow file and creates no jobs at all.
+
+## Quote Engine V2: the permanent VPS worker
+
+`fetch/scraper/acaphe_worker.py`, run by systemd on the VPS
+(`deploy/vps/acaphe-worker.service`), replaces the `--once` tick above once
+cut over. It is a loop around the same parsing and validation: `transform`,
+`classify`, the VN parsing and the stale-VN rule are imported from
+`acaphe_poller.py`, which is unchanged, so the 619 parity check
+(`check_620_fetch_parity.py`) is unaffected.
+
+### What it adds over the cron tick
+
+| Concern | `--once` tick (GitHub Actions) | V2 worker |
+|---|---|---|
+| Session | new runner every tick; cached cookie in Redis, rejected on practically every tick (PR #28), so ~1 Playwright login per tick | one `requests.Session` (keep-alive); login only when acaphe answers `No Permission`; cookie kept in a 0600 file on the VPS, not in Redis |
+| Cadence | 15 min (cron + cron-job.org) | `ACAPHE_POLL_INTERVAL_S` (default 30 s) inside the windows, 300 s outside |
+| Failures | exit 1 | 429 honours `Retry-After`; 403 backs off without re-login (WAF/geo is not a session problem); 5xx/network capped exponential backoff with jitter; login spaced >= 120 s; rejection right after a login = credentials/account problem, backs off 5 min+ |
+| Publication | every tick | on a meaningful change (technical timestamps excluded), plus an unchanged re-publish every `ACAPHE_REFRESH_UNCHANGED_S` (60 s) so `fetched_at` keeps meaning "feed alive" for 619's 7.02 checker and the panel |
+| Ordering | n/a | `seq` (fetch time, ms) written with a Lua guard: Redis refuses a snapshot older than the stored one |
+| Liveness | run status | `acaphe_worker_heartbeat` key (TTL 180 s) every 30 s: state, last fetch OK, last change, last publish, latency, counters |
+| Single writer | GitHub concurrency group | `acaphe_writer_lease` (Redis, 90 s TTL, renewed by the heartbeat) + local `flock`; a second worker stays in `standby` and writes nothing |
+
+### Payload contract (`live_quotes`)
+
+Unchanged fields: `fetched_at` (last successful fetch, UTC), `now_time`
+(acaphe's own clock, **Vietnam time, UTC+7**, e.g. `Fri 04 Dec 2026 -
+00:20:35`), `robusta[]`, `arabica[]`, `vietnam`, `spreads`, `arb_ratio`,
+`equities`, `status`. Missing cells stay `null`. Added (additive):
+`last_change_at`, `published_at`, `seq`, `engine`. `vietnam_last` is
+unchanged; it is re-written on a change or every 15 min while acaphe
+publishes VN bids (the old tick wrote it every 15 min too), and the
+`vietnam_stale_alerted` once-per-weekday marker keeps its meaning.
+
+Windows: `live_quotes` is written only inside `ACAPHE_FUTURES_WINDOW_UTC`
+(default Mon-Fri 08:00-20:00 UTC, the old trading cron); in the VN window
+(00:00-08:00) only `vietnam_last` - the old `ACAPHE_VN_ONLY` semantics.
+
+### Deployment
+
+Prerequisite: 619coffee `infra/vps/bootstrap-base.sh` (users, firewall,
+`/etc/coffee-vps`). Then on the VPS:
+
+```bash
+sudo REF=main bash deploy/vps/install-acaphe-worker.sh   # creates /etc/coffee-vps/acaphe.env from the template
+sudoedit /etc/coffee-vps/acaphe.env                        # fill ACAPHE_USER/PASS, UPSTASH_*
+sudo REF=main bash deploy/vps/install-acaphe-worker.sh   # starts it
+journalctl -u acaphe-worker -o cat -f | jq -c .
+```
+
+The env file is root 0600 and read by systemd, so neither the worker's own
+code directory nor the GitHub runner user (`ghrunner`) can read it. The unit
+runs as the `acaphe` system user with `ProtectSystem=strict`, no capabilities,
+and CPU/IO/memory priority over CI jobs.
+
+### Shadow, cutover, rollback
+
+1. **Shadow** (`ACAPHE_KEY_PREFIX=shadow:`): writes `shadow:live_quotes`,
+   `shadow:vietnam_last`, `shadow:acaphe_worker_heartbeat`, ... and never a
+   production key (unit-tested). Compare with production:
+   `python deploy/vps/compare_shadow.py` (same contract months, last, bid/ask,
+   volume, VN prices, at matching observation times).
+2. **Cutover** (one coordinated change, market closed preferably):
+   1. disable `poll-acaphe-quotes.yml` (`gh workflow disable`) and pause the
+      cron-job.org jobs that dispatch it;
+   2. set `ACAPHE_KEY_PREFIX=` (empty) and restart the worker;
+   3. check `acaphe_worker_heartbeat` (production key) and that
+      `live_quotes.engine.name` is `acaphe_worker/2.0`;
+   4. 619: the Live Quotes "Refresh" button stops dispatching the workflow as
+      soon as a heartbeat is present (619 `AcapheLiveQuotes.tsx`).
+3. **Rollback** (minutes): `sudo systemctl stop acaphe-worker` (releases the
+   lease), `gh workflow enable poll-acaphe-quotes.yml`, resume cron-job.org.
+   The `--once` path is untouched by V2 and keeps working. Never run both
+   writers against production keys at once.
+
+### Concurrent sessions
+
+Acaphe answers a rejected session with HTTP 200 `No Permission`. Whether an
+account may hold more than one session is not documented by acaphe; the
+shadow run measures it (see the evidence section of the VPS PR and
+`docs/infra` in 619). If a second login invalidates the first, the VPS worker
+and the GitHub poller (and 619's `1.10 tradespread` workflow, and a person
+logged in with the same account in a browser) knock each other out: then do
+not run shadow and production writers together, cut over directly, and move
+`1.10` to its own credentials or onto the worker's session.
+
+### Licensing and permitted use - to confirm before production and before raising the rate
+
+The code does not decide these; the owner must confirm them in writing with
+acaphe (and, for redistribution, with ICE):
+
+1. **Automated access**: does the acaphe subscription allow programmatic
+   access (scripted login + `iquote.php` polling) at all, and from a server?
+2. **Rate**: maximum permitted request rate. The site's own page polls every
+   1 s per open browser tab; that is not a licence for a server to do the same
+   24/5. Start at 30 s; 10 s / 5 s / 1 s only after written confirmation.
+3. **Concurrent sessions / shared account**: one account used by a worker,
+   by 619's tradespread job and by a person in a browser.
+4. **Display and redistribution**: who may see these prices in 619coffee
+   (internal staff only? clients?) - acaphe re-publishes ICE Futures Europe /
+   US data; ICE market-data policies distinguish internal display from
+   external redistribution, and delayed from real-time. Showing them to third
+   parties may require an ICE licence (vendor/redistributor agreement) even if
+   acaphe's terms allow personal viewing.
+5. **Real-time vs delayed**: whether acaphe's prices are real-time or
+   delayed (and by how much). 619 labels them "acaphe.com · delayed source",
+   never "exchange real-time", until this is confirmed.
+6. **Storage**: whether keeping history (619's Postgres VN rows, raw samples)
+   is permitted.
+
+The login-gated quotes are never committed to this public repository; the
+VPS keeps raw samples only in `/srv/acaphe/state` (0700), capped at 200 files.

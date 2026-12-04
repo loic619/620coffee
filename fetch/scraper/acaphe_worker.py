@@ -124,6 +124,17 @@ class Config:
     # tradespread job, a person in a browser). Yield this long before logging
     # back in, so that other reader can finish instead of being kicked in turn.
     yield_on_takeover_s: float = 90.0
+    # acaphe also ends sessions on its own (measured 2026-12-04, 56
+    # rejections): every session polled each 30 s was rejected at an age of
+    # 1845-1860 s after 61-62 good polls, i.e. a ~30 min maximum lifetime; and
+    # one polled every 300 s (idle hours) was rejected at the first poll after
+    # login, i.e. an idle timeout under 5 min. Neither is a takeover, so
+    # neither yields. A session older than session_max_age_s is renewed
+    # before acaphe ends it (0 = off); a rejection at that age, or after a
+    # gap of more than session_idle_expiry_s since the last good poll, is
+    # treated as an expiry and re-logged at once.
+    session_max_age_s: float = 1800.0
+    session_idle_expiry_s: float = 120.0
     max_backoff_s: float = 900.0
     lease_ttl_s: float = 90.0
     connect_timeout_s: float = 5.0
@@ -154,6 +165,8 @@ class Config:
         c.min_publish_interval_s = _env_float("ACAPHE_MIN_PUBLISH_INTERVAL_S", c.min_publish_interval_s)
         c.vn_refresh_s = _env_float("ACAPHE_VN_REFRESH_S", c.vn_refresh_s, 30.0)
         c.yield_on_takeover_s = _env_float("ACAPHE_YIELD_ON_TAKEOVER_S", c.yield_on_takeover_s, 0.0)
+        c.session_max_age_s = _env_float("ACAPHE_SESSION_MAX_AGE_S", c.session_max_age_s, 0.0)
+        c.session_idle_expiry_s = _env_float("ACAPHE_SESSION_IDLE_EXPIRY_S", c.session_idle_expiry_s, 0.0)
         c.min_relogin_interval_s = _env_float("ACAPHE_MIN_RELOGIN_INTERVAL_S", c.min_relogin_interval_s, 30.0)
         c.max_backoff_s = _env_float("ACAPHE_MAX_BACKOFF_S", c.max_backoff_s, 30.0)
         c.capture_raw_every_s = _env_float("ACAPHE_CAPTURE_RAW_EVERY_S", 0.0)
@@ -329,6 +342,7 @@ class AcapheWorker:
         self.cookies: dict | None = None
         self.session_started_at: float | None = None
         self.session_ok_polls = 0
+        self.last_ok_ts = 0.0
         self.last_login_at = 0.0
         self.login_failures = 0
         self.backoff_s = 0.0
@@ -336,7 +350,8 @@ class AcapheWorker:
         self.lease_held = False
         self.seq_guard = True
         self.state = "starting"
-        self.stats = {"polls": 0, "ok": 0, "logins": 0, "session_rejections": 0, "takeovers": 0, "publishes": 0,
+        self.stats = {"polls": 0, "ok": 0, "logins": 0, "session_rejections": 0, "takeovers": 0, "expiries": 0,
+                      "session_refreshes": 0, "publishes": 0,
                       "refreshes": 0, "vn_publishes": 0, "degraded": 0, "bytes_in": 0,
                       "book_ticks": 0, "book_tick_failures": 0,
                       "failures": {}, "session_lifetimes_s": []}
@@ -445,6 +460,16 @@ class AcapheWorker:
         mode = "futures" if in_window(self.fw, now) else "vn" if in_window(self.vw, now) else "idle"
         interval = self.cfg.interval_s if mode != "idle" else self.cfg.idle_interval_s
 
+        max_age = self.cfg.session_max_age_s
+        if (self.cookies and max_age > 0 and self.session_started_at
+                and now_ts - self.session_started_at >= max_age):
+            # Renew before acaphe ends the session. On a failed or deferred
+            # login the old cookies stay, so the poll below still runs.
+            self.stats["session_refreshes"] += 1
+            log("session_refresh", session_age_s=round(now_ts - self.session_started_at),
+                ok_polls_in_session=self.session_ok_polls)
+            self.login()
+
         if not self.cookies and not self.login():
             return self._fail("login", base=self.cfg.min_relogin_interval_s)
 
@@ -463,6 +488,16 @@ class AcapheWorker:
                 # not an expired session. Back off hard instead of looping.
                 self.state = "auth_failed"
                 return self._fail("auth_after_login", base=300)
+            gap = now_ts - self.last_ok_ts if self.last_ok_ts else None
+            expired = ((max_age > 0 and (age is None or age >= max_age))
+                       or (gap is not None and self.cfg.session_idle_expiry_s > 0
+                           and gap > self.cfg.session_idle_expiry_s))
+            if self.session_ok_polls > 0 and expired:
+                # acaphe ended the session itself (lifetime or idle timeout):
+                # nobody to yield to, log back in straight away.
+                self.stats["expiries"] += 1
+                log("session_expired", session_age_s=age, since_last_ok_s=None if gap is None else round(gap))
+                return min(interval, 5.0)
             if self.session_ok_polls > 0 and self.cfg.yield_on_takeover_s > 0:
                 # A session that worked was taken over by another login.
                 self.stats["takeovers"] += 1
@@ -477,6 +512,7 @@ class AcapheWorker:
             return self._fail(out.kind, base=base)
 
         self.session_ok_polls += 1
+        self.last_ok_ts = now_ts
         self.consecutive_failures = 0
         self.backoff_s = 0.0
         self.login_failures = 0

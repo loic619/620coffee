@@ -535,3 +535,46 @@ def test_tick_settings_come_from_env_and_stay_out_of_repr(monkeypatch):
     c = aw.Config.from_env()
     assert (c.book_tick_url, c.book_tick_token, c.book_tick_min_interval_s) == (TICK_URL, TICK_TOKEN, 45.0)
     assert TICK_TOKEN not in repr(c) and TICK_URL not in repr(c)
+
+
+# ── acaphe ends sessions itself: ~30 min lifetime, short idle timeout ────────
+
+def test_session_is_renewed_before_its_maximum_age(tmp_path):
+    # Positive control first: below the age, no extra login.
+    w, clock, logins = make(tmp_path, [FakeResp(200, rows(rc_last=str(4500 + i))) for i in range(70)],
+                            session_max_age_s=1800)
+    for _ in range(60):                      # 0 .. 1770 s
+        w.poll_once(); clock.t += 30
+    assert len(logins) == 1 and w.stats["session_refreshes"] == 0
+    w.poll_once()                            # at 1800 s: renewed before the poll
+    assert len(logins) == 2 and w.stats["session_refreshes"] == 1
+    assert w.stats["session_rejections"] == 0 and w.state == "live"
+
+
+def test_rejection_at_maximum_age_is_an_expiry_not_a_takeover(tmp_path):
+    answers = [FakeResp(200, rows()), FakeResp(200, "No Permission"), FakeResp(200, rows())]
+    w, clock, logins = make(tmp_path, answers, session_max_age_s=1800, yield_on_takeover_s=90,
+                            session_idle_expiry_s=0, min_relogin_interval_s=120)
+    w.poll_once()
+    w.session_started_at -= 1850             # session now 1880 s old at the next poll...
+    clock.t += 30
+    delay = w.poll_once()                    # ...renewal deferred (last login 30 s ago), poll rejected
+    assert w.stats["session_refreshes"] == 1 and len(logins) == 1
+    assert delay <= 5 and w.stats["expiries"] == 1 and w.stats["takeovers"] == 0
+
+
+def test_rejection_after_an_idle_gap_is_an_expiry(tmp_path):
+    answers = [FakeResp(200, rows()), FakeResp(200, "No Permission")]
+    w, clock, _ = make(tmp_path, answers, t=SATURDAY_TS, yield_on_takeover_s=90)
+    w.poll_once(); clock.t += 300            # idle cadence
+    delay = w.poll_once()
+    assert delay <= 5 and w.stats["expiries"] == 1 and w.stats["takeovers"] == 0
+
+
+def test_young_active_session_rejected_still_yields(tmp_path):
+    # The takeover rule survives: 30 s after a good poll, 60 s into the session.
+    answers = [FakeResp(200, rows()), FakeResp(200, rows()), FakeResp(200, "No Permission")]
+    w, clock, _ = make(tmp_path, answers, yield_on_takeover_s=90)
+    w.poll_once(); clock.t += 30
+    w.poll_once(); clock.t += 30
+    assert w.poll_once() == 90 and w.stats["takeovers"] == 1 and w.stats["expiries"] == 0

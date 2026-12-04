@@ -234,6 +234,28 @@ Consequences:
   would remove the gap;
 - with a second acaphe account, a parallel shadow becomes possible again.
 
+**Measured 2026-12-04: acaphe also ends sessions on its own.** In the first
+14 h after the cutover the worker saw 56 rejections with no other client
+running. Polled every 30 s, every session was rejected at an age of
+1845-1860 s after 61-62 good polls: a maximum lifetime of about 30 min.
+Polled every 300 s (20:00-24:00 UTC, idle), every session was rejected at the
+first poll after login: an idle timeout under 5 min. The worker had read each
+of them as a takeover and yielded 90 s, so live quotes paused about 2 min
+every 32 min during the session.
+
+So the worker now tells them apart:
+
+- `ACAPHE_SESSION_MAX_AGE_S` (1800): a session that old is renewed (fresh
+  login) before the next poll, so acaphe never gets to end it. A failed or
+  deferred renewal keeps the old cookies for that poll;
+- a rejection at that age, or more than `ACAPHE_SESSION_IDLE_EXPIRY_S` (120)
+  after the last good poll, is an expiry (`session_expired`, counter
+  `expiries`): log back in at once, no yield;
+- any other rejection of a working session is a takeover and yields as above.
+
+The login count does not change (one per ~30 min while polling); what goes
+away is the 90 s pause and the failed poll before each re-login.
+
 ### Licensing and permitted use - to confirm before production and before raising the rate
 
 The code does not decide these; the owner must confirm them in writing with

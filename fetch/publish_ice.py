@@ -19,6 +19,11 @@ it has. Run 44052146050 (2026-11-17) is why: one late robusta release walked
 the whole 1,810-candidate sweep, the job hit its 150-minute timeout, and the
 cancel discarded arabica's three good snapshots along with everything else.
 
+Inside that budget the robusta pass sweeps every window day with no recorded
+publish second, newest first — not only the window's last day, which is all
+orchestrate.run() sweeps on its own. 2026-12-01 was missed under that rule: no
+run ever had it as its last day. See "Interior gaps" below.
+
 Nothing here accumulates. Nothing here derives. History and derivation are
 619's, and stay 619's.
 """
@@ -323,9 +328,14 @@ def _budgeted_sweep_times(original, budget: Budget):
     return sweep_times
 
 
-def _budgeted_stock_report(original, budget: Budget):
+def _budgeted_stock_report(original, budget: Budget, known=None):
+    """`known(d)` -> True when d has a recorded publish second. Such a day is
+    one tier-0 GET, not a search, so it is fetched until the HARD deadline: the
+    gap sweep runs before run()'s hole recovery and may use the whole sweep
+    budget, and a known day must not be dropped from the publish for it."""
     def pull_stock_report(d, *, sweep=True):
-        if budget.sweep_over():
+        cheap = known is not None and not sweep and known(d)
+        if budget.hard_over() if cheap else budget.sweep_over():
             budget.skipped["pull_stock_report"] += 1
             return None, None
         try:
@@ -402,6 +412,123 @@ def _holding(original, robusta_path: Path, held: list[str]):
     return load_existing_json
 
 
+# ── Interior gaps: every missing window day gets the full search ─────────────
+#
+# run() gives the tier-2 sweep to ONE day, the last of its window; every other
+# window day gets tiers 0 and 1 only, and tier 1 alone finds about a third of
+# days. A day that is never the last day of any run's window is therefore never
+# swept. 2026-12-01 fell through exactly that: the run that fired 12-01 17:16Z
+# anchored on 11-30 (before 18:00 UTC the anchor is the prior business day),
+# the next one, 12-02 22:38Z, anchored on 12-02, and the republish of 12-04
+# anchored on 12-03. Each tried 12-01's tier-1 guesses (404) and moved on. A
+# wider `days`, or the Sunday 30-day pass, hits the same rule.
+#
+# So, before run(), the robusta pass searches with the sweep every window day
+# that has no recorded publish second and no filed no-release, NEWEST FIRST:
+# the anchor keeps the priority it had, and older gaps take what the budget
+# leaves. A second found here lands in the hit log, and run() then fetches the
+# day as it fetches any known day — one tier-0 GET, through its recent-days loop
+# or its hole recovery. Inside run() nothing is swept a second time: a day this
+# pass searched and missed returns empty with no request, and every other day
+# gets tiers 0 and 1 exactly as before.
+#
+# Bounds. The sweeps share the pass's one wall-clock budget, so a run still
+# walks at most one sweep window's worth of tier-2 seconds, as before; the cap
+# below bounds the tier-1 guesses (~40 GETs a day) that come on top. With no
+# budget only the newest gap is searched, which is what run() did on its own.
+# 620 commits no cursor, so a day a run could not finish is searched again,
+# from the start, by the next run whose window still holds it.
+GAP_SWEEP_MAX_DAYS = 4
+
+
+def no_release_dates(orchestrate) -> set[str]:
+    """Dates filed in no_release_days.json: ICE published nothing, so there is
+    no second to search for. Unreadable file -> warned, and treated as empty
+    (searching a closed day wastes requests; it loses no data)."""
+    path = Path(orchestrate.STOCK_REPORT_HITS_PATH).with_name("no_release_days.json")
+    if not path.is_file():
+        return set()
+    try:
+        days = json.loads(path.read_text()).get("days") or []
+    except (OSError, ValueError, AttributeError) as e:
+        print(f"::warning::[gaps] {path.name} unreadable ({type(e).__name__}); "
+              f"no day is treated as a no-release", flush=True)
+        return set()
+    return {d["date"] for d in days if isinstance(d, dict) and d.get("date")}
+
+
+def gap_days(orchestrate, window: list[date]) -> list[date]:
+    """Window days with no recorded publish second and no filed no-release,
+    newest first."""
+    settled = {h.get("date") for h in orchestrate._load_stock_report_hits()}
+    settled |= no_release_dates(orchestrate)
+    return sorted((d for d in window if d.isoformat() not in settled), reverse=True)
+
+
+def sweep_gaps(orchestrate, pull, gaps: list[date], searched: dict[str, bool], *,
+               anchor: date | None, budget: Budget | None, max_days: int) -> dict:
+    """Search each gap with tiers 1 and 2, newest first, until the cap, the
+    budget or a refusal stops it. Fills `searched` (ISO date -> found) and
+    returns the per-day outcome for the status sidecar.
+
+    `sweep_exhausted` is a single run-wide flag in orchestrate, read by run() to
+    announce a late release for its anchor. It is reset before each day and,
+    at the end, left holding the anchor's own outcome, so run() announces what
+    it would have announced had it swept the anchor itself."""
+    stats = orchestrate._RUN_STATS
+    outcome: dict[str, list[str]] = {"found": [], "late_release": [], "budget_cut": [],
+                                     "refused": [], "not_reached": []}
+    anchor_exhausted = False
+    if gaps:
+        orchestrate._begin_section("robusta gap sweep")
+        print(f"[gaps] {len(gaps)} window day(s) with no recorded second, newest "
+              f"first: {', '.join(d.isoformat() for d in gaps)}", flush=True)
+    for i, d in enumerate(gaps):
+        iso = d.isoformat()
+        rate = orchestrate._RATE_STATE
+        if i >= max_days or (budget is not None and budget.sweep_over()) \
+                or rate["aborted"] or rate["section_blocked"]:
+            outcome["not_reached"].append(iso)
+            continue
+        stats["sweep_exhausted"] = False
+        cut_before = budget.sweep_cut if budget is not None else None
+        url, _parsed = pull(d, sweep=True)
+        searched[iso] = url is not None
+        if url is not None:
+            kind = "found"
+        elif budget is not None and budget.sweep_cut is not cut_before \
+                and (budget.sweep_cut or {}).get("day") == iso:
+            kind = "budget_cut"
+        elif stats["sweep_exhausted"]:
+            kind = "late_release"
+        else:
+            kind = "refused"
+        outcome[kind].append(iso)
+        if d == anchor:
+            anchor_exhausted = kind == "late_release"
+        elif kind == "late_release":
+            print(f"::warning::[gaps] robusta {iso}: swept the whole window, no report. "
+                  f"Late release or a closed day; needs its second or a no-release "
+                  f"entry (record-ice-operator-entry).", flush=True)
+    stats["sweep_exhausted"] = anchor_exhausted
+    for kind in ("budget_cut", "refused", "not_reached"):
+        if outcome[kind]:
+            print(f"::warning::[gaps] robusta {kind.replace('_', ' ')}: "
+                  f"{', '.join(outcome[kind])} — searched again by the next run "
+                  f"whose window holds it", flush=True)
+    return {k: v for k, v in outcome.items() if v}
+
+
+def _after_gap_sweep(inner, searched: dict[str, bool]):
+    """pull_stock_report as run() sees it once the gap sweep has run: never a
+    second sweep, and nothing at all for a day already searched and missed."""
+    def pull_stock_report(d, *, sweep=True):
+        if searched.get(d.isoformat()) is False:
+            return None, None
+        return inner(d, sweep=False)
+    return pull_stock_report
+
+
 def run_pass(which: str, days: int, *, budget: Budget | None = None) -> dict:
     """Run orchestrate.run() for ONE market, staging into _stage/<which>/.
 
@@ -439,10 +566,16 @@ def run_pass(which: str, days: int, *, budget: Budget | None = None) -> dict:
                   f"({held[0]} → {held[-1]})", flush=True)
         attrs["_load_existing_json"] = _holding(
             orchestrate._load_existing_json, stage / "certified_stocks_robusta.json", held)
+        gaps = gap_days(orchestrate, days_in_window)
+        searched: dict[str, bool] = {}
+        pull = orchestrate.pull_stock_report
         if budget is not None:
             attrs["_stock_report_sweep_times"] = _budgeted_sweep_times(
                 orchestrate._stock_report_sweep_times, budget)
-            attrs["pull_stock_report"] = _budgeted_stock_report(orchestrate.pull_stock_report, budget)
+            pull = _budgeted_stock_report(
+                pull, budget, known=lambda d: orchestrate._recorded_time_for(d) is not None)
+        attrs["pull_stock_report"] = _after_gap_sweep(pull, searched)
+        if budget is not None:
             for name in _ROBUSTA_DAILY_PULLS + _ROBUSTA_MONTHLY_PULLS:
                 attrs[name] = _budgeted_pull(name, getattr(orchestrate, name), budget)
             print(f"=== pass 2/2 · robusta · {days} business days · budget "
@@ -452,7 +585,20 @@ def run_pass(which: str, days: int, *, budget: Budget | None = None) -> dict:
             print(f"=== pass 2/2 · robusta · {days} business days · no budget ===", flush=True)
 
     with _patched(orchestrate, **attrs):
+        gap_sweep = None
+        if which == "robusta":
+            # Inside the patch: the sweep's own generator is the budgeted one.
+            gap_sweep = sweep_gaps(
+                orchestrate, pull, gaps, searched, anchor=days_in_window[-1], budget=budget,
+                max_days=GAP_SWEEP_MAX_DAYS if budget is not None else 1)
+            # A filed no-release is a known gap, not a miss: say so in the status.
+            closed = no_release_dates(orchestrate)
+            closed_in_window = [d.isoformat() for d in days_in_window if d.isoformat() in closed]
+            if closed_in_window:
+                gap_sweep["no_release"] = closed_in_window
         out = orchestrate.run(days_back=days, write=True, merge=False, skip_monthly=False)
+    if gap_sweep is not None:
+        out["_gap_sweep"] = gap_sweep
     _record_telemetry(orchestrate, out)
     if budget is not None:
         out["_budget"] = budget.summary()
@@ -476,8 +622,8 @@ def fetch_and_publish(passes: tuple[str, ...], days: int, cutoff: str, *,
             budget = (Budget(budget_min * 60, reserve_for(days))
                       if which == "robusta" else None)
             out = run_pass(which, days, budget=budget)
-            if budget is not None:
-                notes = {"budget": out["_budget"]}
+            notes = {key: out[f"_{key}"] for key in ("budget", "gap_sweep")
+                     if f"_{key}" in out} or None
         print(f"=== publish {which} · keeping records dated {cutoff} or later ===", flush=True)
         failures += publish(cutoff, dry_run=dry_run, markets=(MARKET_OF_PASS[which],),
                             stage=STAGE / which, notes=notes)

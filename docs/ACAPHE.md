@@ -92,6 +92,30 @@ cut over. It is a loop around the same parsing and validation: `transform`,
 | Ordering | n/a | `seq` (fetch time, ms) written with a Lua guard: Redis refuses a snapshot older than the stored one |
 | Liveness | run status | `acaphe_worker_heartbeat` key (TTL 180 s) every 30 s: state, last fetch OK, last change, last publish, latency, counters |
 | Single writer | GitHub concurrency group | `acaphe_writer_lease` (Redis, 90 s TTL, renewed by the heartbeat) + local `flock`; a second worker stays in `standby` and writes nothing |
+| Trade book tick | `_tick_book()` after each healthy push (619 #2151, ported unchanged) | `_tick_book()` after each publish whose quotes changed, never from a shadow run; `ACAPHE_BOOK_TICK_MIN_INTERVAL_S` caps the rate |
+
+### Trade book tick
+
+619's trade book evaluates its working fixation orders against
+`live_quotes`. When `BOOK_TICK_URL` and `BOOK_TICK_TOKEN` are set in
+`/etc/coffee-vps/acaphe.env`, the worker POSTs the URL (619's
+`/api/watch/book/tick`) with that bearer right after writing a snapshot whose
+quotes changed. An unchanged re-publish does not tick: it cannot touch an order
+the previous tick did not. Failures are logged as `book_tick_failed` with a
+status code or exception type only, never the URL or token, and never stop
+the feed. Counters `book_ticks` / `book_tick_failures` are in the heartbeat.
+Unset (the default) means no call; 619 then evaluates the orders whenever the
+book is read.
+
+Cost: one tick reads the book (2 `HGETALL`) and `live_quotes` on 619's side,
+about 3 Upstash commands. Worst case at a 30 s poll (quotes change on every
+poll for the whole futures window) is ~31k ticks, ~94k commands a month, on
+top of the figures in "Upstash cost by polling rate". Set
+`ACAPHE_BOOK_TICK_MIN_INTERVAL_S` (e.g. 60) to halve that, or before raising
+the poll rate.
+
+The `--once` poller carries the same nudge (`_tick_book`, 619 #2151), ported
+unchanged so the 619 parity check stays quiet.
 
 ### Payload contract (`live_quotes`)
 

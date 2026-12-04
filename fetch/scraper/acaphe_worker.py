@@ -36,7 +36,13 @@ futures window (the old VN-only semantics), and the stale-VN alert keeps the
 once-per-UTC-weekday rule and its `vietnam_stale_alerted` marker.
 
 Configuration is environment-only; see deploy/vps/acaphe.env.example. Secrets
-(ACAPHE_USER/PASS, UPSTASH_*, TELEGRAM_*) are never logged.
+(ACAPHE_USER/PASS, UPSTASH_*, TELEGRAM_*, BOOK_TICK_*) are never logged.
+
+Trade book tick: after a publish whose quotes changed, the worker POSTs
+BOOK_TICK_URL (619's /api/watch/book/tick) with Bearer BOOK_TICK_TOKEN, so
+619 evaluates the working fixation orders against the snapshot just written.
+The same nudge as acaphe_poller._tick_book (619 #2151), which only runs on the
+--once path. Off when either value is unset and in shadow runs.
 
 Usage:
     python -m scraper.acaphe_worker            # from fetch/
@@ -121,6 +127,13 @@ class Config:
     max_backoff_s: float = 900.0
     lease_ttl_s: float = 90.0
     connect_timeout_s: float = 5.0
+    # 619 trade book tick (see module docstring). URL and token are secrets:
+    # kept out of repr and never logged. Each tick costs 619 about 3 Upstash
+    # commands; min interval 0 = at most one tick per changed publish.
+    book_tick_url: str = field(default="", repr=False)
+    book_tick_token: str = field(default="", repr=False)
+    book_tick_timeout_s: float = 5.0
+    book_tick_min_interval_s: float = 0.0
     read_timeout_s: float = 10.0
     key_prefix: str = ""
     publish: bool = True
@@ -151,6 +164,9 @@ class Config:
         c.vn_window = os.environ.get("ACAPHE_VN_WINDOW_UTC", c.vn_window)
         c.worker_id = os.environ.get("ACAPHE_WORKER_ID", c.worker_id)
         c.state_dir = Path(os.environ.get("ACAPHE_STATE_DIR", str(c.state_dir)))
+        c.book_tick_url = os.environ.get("BOOK_TICK_URL", "").strip()
+        c.book_tick_token = os.environ.get("BOOK_TICK_TOKEN", "").strip()
+        c.book_tick_min_interval_s = _env_float("ACAPHE_BOOK_TICK_MIN_INTERVAL_S", c.book_tick_min_interval_s)
         return c
 
 
@@ -289,7 +305,8 @@ class Upstash:
 
 class AcapheWorker:
     def __init__(self, cfg: Config, redis: Upstash, http: requests.Session | None = None,
-                 login=None, clock=time.time, sleeper=None, rng: random.Random | None = None):
+                 login=None, clock=time.time, sleeper=None, rng: random.Random | None = None,
+                 book_http: requests.Session | None = None):
         self.cfg = cfg
         self.r = redis
         self.http = http or self._new_http()
@@ -321,6 +338,7 @@ class AcapheWorker:
         self.state = "starting"
         self.stats = {"polls": 0, "ok": 0, "logins": 0, "session_rejections": 0, "takeovers": 0, "publishes": 0,
                       "refreshes": 0, "vn_publishes": 0, "degraded": 0, "bytes_in": 0,
+                      "book_ticks": 0, "book_tick_failures": 0,
                       "failures": {}, "session_lifetimes_s": []}
         self.latency_ms: list[float] = []
         # publication state
@@ -338,6 +356,8 @@ class AcapheWorker:
         self.vn_db_day: str | None = None
         self.hb_ts = 0.0
         self.raw_ts = 0.0
+        self.book_http = book_http
+        self.book_tick_ts = 0.0
         self._restore_state()
 
     # ── setup / persistence ──────────────────────────────────────────────────
@@ -535,6 +555,36 @@ class AcapheWorker:
             rc, kc = (data.get("robusta") or [{}])[0], (data.get("arabica") or [{}])[0]
             log("published", seq=data["seq"], changed=True, now_time=data.get("now_time"),
                 rc_last=rc.get("last"), kc_last=kc.get("last"), e2e_ms=self.last_e2e_ms, bytes=len(payload))
+            self._tick_book(now_ts)
+
+    def _tick_book(self, now_ts: float) -> None:
+        """Ask 619 to evaluate the trade book's working fixation orders now.
+
+        Called after a publish whose quotes changed: an unchanged re-publish
+        cannot touch an order the previous tick did not. Never raises, never
+        logs the URL or the token (status code or exception type only), and
+        never ticks from a shadow run, whose quotes are not the ones 619 reads.
+        """
+        c = self.cfg
+        if not (c.book_tick_url and c.book_tick_token) or c.key_prefix:
+            return
+        if self.book_tick_ts and now_ts - self.book_tick_ts < c.book_tick_min_interval_s:
+            return
+        self.book_tick_ts = now_ts
+        if self.book_http is None:
+            self.book_http = requests.Session()
+        try:
+            r = self.book_http.post(c.book_tick_url, headers={"Authorization": f"Bearer {c.book_tick_token}"},
+                                    timeout=(c.connect_timeout_s, c.book_tick_timeout_s))
+        except Exception as e:  # noqa: BLE001 - a book tick must never stop the feed
+            self.stats["book_tick_failures"] += 1
+            log("book_tick_failed", "warning", error=type(e).__name__)
+            return
+        if not r.ok:
+            self.stats["book_tick_failures"] += 1
+            log("book_tick_failed", "warning", http_status=r.status_code)
+            return
+        self.stats["book_ticks"] += 1
 
     # ── Vietnam physical prices ──────────────────────────────────────────────
     def _handle_vn(self, data: dict, now: datetime, now_ts: float) -> None:
@@ -663,7 +713,8 @@ class AcapheWorker:
             except Exception as e:  # noqa: BLE001
                 log("heartbeat_failed", "warning", error=repr(e)[:200])
         log("heartbeat", **{k: hb[k] for k in ("state", "lease_held", "polls", "ok", "logins", "publishes",
-                                              "refreshes", "session_age_s", "latency_ms_p50", "redis_commands")})
+                                              "refreshes", "book_ticks", "book_tick_failures", "session_age_s",
+                                              "latency_ms_p50", "redis_commands")})
 
     # ── main loop ────────────────────────────────────────────────────────────
     def run(self) -> int:

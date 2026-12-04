@@ -446,3 +446,135 @@ def test_secrets_never_reach_the_logs(tmp_path, capsys, monkeypatch):
     w, _, _ = make(tmp_path, [FakeResp(200, rows())], logins=[{"SSID": "super-secret-cookie"}])
     w.poll_once(); w.heartbeat(force=True)
     assert "super-secret-cookie" not in capsys.readouterr().out
+
+
+# ── 619 trade book tick ──────────────────────────────────────────────────────
+
+TICK_URL = "https://site.invalid/api/watch/book/tick"
+TICK_TOKEN = "fake-tick-token-not-real"
+
+
+class FakeBookHTTP:
+    def __init__(self, answers=None):
+        self.answers = list(answers or [])
+        self.posts = []
+
+    def post(self, url, headers=None, timeout=None):
+        self.posts.append((url, headers, timeout))
+        a = self.answers.pop(0) if self.answers else FakeResp(200, {"ok": 1})
+        if isinstance(a, Exception):
+            raise a
+        a.ok = a.status_code < 400
+        return a
+
+
+def make_ticking(tmp_path, answers, book=None, **cfg):
+    cfg.setdefault("book_tick_url", TICK_URL)
+    cfg.setdefault("book_tick_token", TICK_TOKEN)
+    w, clock, logins = make(tmp_path, answers, **cfg)
+    w.book_http = book or FakeBookHTTP()
+    return w, clock
+
+
+def test_changed_publish_ticks_the_book_with_its_bearer(tmp_path):
+    w, clock = make_ticking(tmp_path, [FakeResp(200, rows()), FakeResp(200, rows(rc_last="4510"))])
+    w.poll_once(); clock.t += 30
+    w.poll_once()
+    assert w.stats["publishes"] == 2
+    assert len(w.book_http.posts) == 2 and w.stats["book_ticks"] == 2
+    url, headers, timeout = w.book_http.posts[0]
+    assert url == TICK_URL
+    assert headers == {"Authorization": f"Bearer {TICK_TOKEN}"}
+    assert max(timeout) <= 5
+
+
+def test_unchanged_refresh_does_not_tick(tmp_path):
+    # Positive control inside: the first (changed) publish does tick, so a
+    # zero count below cannot come from ticking being off altogether.
+    w, clock = make_ticking(tmp_path, [FakeResp(200, rows(now_time=f"13:00:{i:02d}")) for i in range(10)],
+                            refresh_unchanged_s=60)
+    for _ in range(10):
+        w.poll_once(); clock.t += 10
+    assert w.stats["publishes"] == 1 and w.stats["refreshes"] == 1
+    assert w.stats["book_ticks"] == 1
+
+
+def test_no_tick_when_not_configured_or_in_shadow(tmp_path):
+    for i, cfg in enumerate(({"book_tick_url": ""}, {"book_tick_token": ""}, {"key_prefix": "shadow:"})):
+        w, _ = make_ticking(tmp_path / str(i), [FakeResp(200, rows())], **cfg)
+        w.poll_once()
+        assert w.stats["publishes"] == 1, cfg      # it did publish...
+        assert w.book_http.posts == [], cfg        # ...and did not tick
+
+
+def test_tick_min_interval_spaces_ticks(tmp_path):
+    w, clock = make_ticking(tmp_path, [FakeResp(200, rows(rc_last=str(4500 + i))) for i in range(4)],
+                            book_tick_min_interval_s=60)
+    for _ in range(4):
+        w.poll_once(); clock.t += 30
+    assert w.stats["publishes"] == 4
+    assert w.stats["book_ticks"] == 2              # t=0 and t=60
+
+
+def test_tick_failure_never_stops_the_feed_nor_leaks_secrets(tmp_path, capsys):
+    book = FakeBookHTTP([ConnectionError(f"cannot reach {TICK_URL} with {TICK_TOKEN}"),
+                         FakeResp(503, {"err": "not_configured"})])
+    w, clock = make_ticking(tmp_path, [FakeResp(200, rows()), FakeResp(200, rows(rc_last="4510"))], book=book)
+    w.poll_once(); clock.t += 30
+    w.poll_once()
+    assert w.stats["publishes"] == 2 and w.stats["book_tick_failures"] == 2
+    out = capsys.readouterr().out
+    assert "ConnectionError" in out and "503" in out  # positive control: it did report
+    assert TICK_TOKEN not in out and TICK_URL not in out
+
+
+def test_tick_settings_come_from_env_and_stay_out_of_repr(monkeypatch):
+    monkeypatch.setenv("BOOK_TICK_URL", TICK_URL)
+    monkeypatch.setenv("BOOK_TICK_TOKEN", TICK_TOKEN)
+    monkeypatch.setenv("ACAPHE_BOOK_TICK_MIN_INTERVAL_S", "45")
+    c = aw.Config.from_env()
+    assert (c.book_tick_url, c.book_tick_token, c.book_tick_min_interval_s) == (TICK_URL, TICK_TOKEN, 45.0)
+    assert TICK_TOKEN not in repr(c) and TICK_URL not in repr(c)
+
+
+# ── acaphe ends sessions itself: ~30 min lifetime, short idle timeout ────────
+
+def test_session_is_renewed_before_its_maximum_age(tmp_path):
+    # Positive control first: below the age, no extra login.
+    w, clock, logins = make(tmp_path, [FakeResp(200, rows(rc_last=str(4500 + i))) for i in range(70)],
+                            session_max_age_s=1800)
+    for _ in range(60):                      # 0 .. 1770 s
+        w.poll_once(); clock.t += 30
+    assert len(logins) == 1 and w.stats["session_refreshes"] == 0
+    w.poll_once()                            # at 1800 s: renewed before the poll
+    assert len(logins) == 2 and w.stats["session_refreshes"] == 1
+    assert w.stats["session_rejections"] == 0 and w.state == "live"
+
+
+def test_rejection_at_maximum_age_is_an_expiry_not_a_takeover(tmp_path):
+    answers = [FakeResp(200, rows()), FakeResp(200, "No Permission"), FakeResp(200, rows())]
+    w, clock, logins = make(tmp_path, answers, session_max_age_s=1800, yield_on_takeover_s=90,
+                            session_idle_expiry_s=0, min_relogin_interval_s=120)
+    w.poll_once()
+    w.session_started_at -= 1850             # session now 1880 s old at the next poll...
+    clock.t += 30
+    delay = w.poll_once()                    # ...renewal deferred (last login 30 s ago), poll rejected
+    assert w.stats["session_refreshes"] == 1 and len(logins) == 1
+    assert delay <= 5 and w.stats["expiries"] == 1 and w.stats["takeovers"] == 0
+
+
+def test_rejection_after_an_idle_gap_is_an_expiry(tmp_path):
+    answers = [FakeResp(200, rows()), FakeResp(200, "No Permission")]
+    w, clock, _ = make(tmp_path, answers, t=SATURDAY_TS, yield_on_takeover_s=90)
+    w.poll_once(); clock.t += 300            # idle cadence
+    delay = w.poll_once()
+    assert delay <= 5 and w.stats["expiries"] == 1 and w.stats["takeovers"] == 0
+
+
+def test_young_active_session_rejected_still_yields(tmp_path):
+    # The takeover rule survives: 30 s after a good poll, 60 s into the session.
+    answers = [FakeResp(200, rows()), FakeResp(200, rows()), FakeResp(200, "No Permission")]
+    w, clock, _ = make(tmp_path, answers, yield_on_takeover_s=90)
+    w.poll_once(); clock.t += 30
+    w.poll_once(); clock.t += 30
+    assert w.poll_once() == 90 and w.stats["takeovers"] == 1 and w.stats["expiries"] == 0

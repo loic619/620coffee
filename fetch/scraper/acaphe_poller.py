@@ -83,6 +83,31 @@ DATABASE_URL  = os.environ.get("DATABASE_URL", "")
 # push.
 VN_ONLY       = os.environ.get("ACAPHE_VN_ONLY", "").lower() in ("1", "true", "yes")
 
+# The trade book's fixation orders (frontend/lib/book) are evaluated against
+# live_quotes. After each healthy push the poller nudges the site to evaluate
+# them now: POST BOOK_TICK_URL (https://<site>/api/watch/book/tick) with
+# Bearer BOOK_TICK_TOKEN. Both unset = no call (the orders are then evaluated
+# whenever the book is read). The token is the tick route's own, not the
+# watch's, and the answer is counts only. Neither URL nor token is ever printed.
+BOOK_TICK_URL   = os.environ.get("BOOK_TICK_URL", "")
+BOOK_TICK_TOKEN = os.environ.get("BOOK_TICK_TOKEN", "")
+
+
+def _tick_book() -> None:
+    """Ask the site to evaluate working fixation orders. Never raises."""
+    if not BOOK_TICK_URL or not BOOK_TICK_TOKEN:
+        return
+    try:
+        r = requests.post(
+            BOOK_TICK_URL,
+            headers={"Authorization": f"Bearer {BOOK_TICK_TOKEN}"},
+            timeout=5,
+        )
+        if not r.ok:
+            print(f"[acaphe][book] tick answered HTTP {r.status_code}")
+    except Exception as exc:
+        print(f"[acaphe][book] tick failed: {type(exc).__name__}")
+
 
 def _push_redis(data: dict, key: str = REDIS_KEY, ttl_s: int | None = None) -> None:
     """Push data to Upstash Redis via REST API. Silent no-op if not configured.
@@ -700,6 +725,7 @@ def fetch_and_save(cookies: dict) -> bool:
             print("[acaphe] VN-only tick — skipping live_quotes push (futures off-session)")
         elif status == "healthy":
             _push_redis(data)
+            _tick_book()
         else:
             # Retained, not republished. Exit stays 0: acaphe serving a stub is
             # not this job failing, and turning every upstream hiccup red would

@@ -92,6 +92,30 @@ cut over. It is a loop around the same parsing and validation: `transform`,
 | Ordering | n/a | `seq` (fetch time, ms) written with a Lua guard: Redis refuses a snapshot older than the stored one |
 | Liveness | run status | `acaphe_worker_heartbeat` key (TTL 180 s) every 30 s: state, last fetch OK, last change, last publish, latency, counters |
 | Single writer | GitHub concurrency group | `acaphe_writer_lease` (Redis, 90 s TTL, renewed by the heartbeat) + local `flock`; a second worker stays in `standby` and writes nothing |
+| Trade book tick | `_tick_book()` after each healthy push (619 #2151, ported unchanged) | `_tick_book()` after each publish whose quotes changed, never from a shadow run; `ACAPHE_BOOK_TICK_MIN_INTERVAL_S` caps the rate |
+
+### Trade book tick
+
+619's trade book evaluates its working fixation orders against
+`live_quotes`. When `BOOK_TICK_URL` and `BOOK_TICK_TOKEN` are set in
+`/etc/coffee-vps/acaphe.env`, the worker POSTs the URL (619's
+`/api/watch/book/tick`) with that bearer right after writing a snapshot whose
+quotes changed. An unchanged re-publish does not tick: it cannot touch an order
+the previous tick did not. Failures are logged as `book_tick_failed` with a
+status code or exception type only, never the URL or token, and never stop
+the feed. Counters `book_ticks` / `book_tick_failures` are in the heartbeat.
+Unset (the default) means no call; 619 then evaluates the orders whenever the
+book is read.
+
+Cost: one tick reads the book (2 `HGETALL`) and `live_quotes` on 619's side,
+about 3 Upstash commands. Worst case at a 30 s poll (quotes change on every
+poll for the whole futures window) is ~31k ticks, ~94k commands a month, on
+top of the figures in "Upstash cost by polling rate". Set
+`ACAPHE_BOOK_TICK_MIN_INTERVAL_S` (e.g. 60) to halve that, or before raising
+the poll rate.
+
+The `--once` poller carries the same nudge (`_tick_book`, 619 #2151), ported
+unchanged so the 619 parity check stays quiet.
 
 ### Payload contract (`live_quotes`)
 
@@ -209,6 +233,28 @@ Consequences:
   2 min without updates, 3 times a day). A second acaphe account for 1.10
   would remove the gap;
 - with a second acaphe account, a parallel shadow becomes possible again.
+
+**Measured 2026-12-04: acaphe also ends sessions on its own.** In the first
+14 h after the cutover the worker saw 56 rejections with no other client
+running. Polled every 30 s, every session was rejected at an age of
+1845-1860 s after 61-62 good polls: a maximum lifetime of about 30 min.
+Polled every 300 s (20:00-24:00 UTC, idle), every session was rejected at the
+first poll after login: an idle timeout under 5 min. The worker had read each
+of them as a takeover and yielded 90 s, so live quotes paused about 2 min
+every 32 min during the session.
+
+So the worker now tells them apart:
+
+- `ACAPHE_SESSION_MAX_AGE_S` (1800): a session that old is renewed (fresh
+  login) before the next poll, so acaphe never gets to end it. A failed or
+  deferred renewal keeps the old cookies for that poll;
+- a rejection at that age, or more than `ACAPHE_SESSION_IDLE_EXPIRY_S` (120)
+  after the last good poll, is an expiry (`session_expired`, counter
+  `expiries`): log back in at once, no yield;
+- any other rejection of a working session is a takeover and yields as above.
+
+The login count does not change (one per ~30 min while polling); what goes
+away is the 90 s pause and the failed poll before each re-login.
 
 ### Licensing and permitted use - to confirm before production and before raising the rate
 

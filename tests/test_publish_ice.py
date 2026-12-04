@@ -106,6 +106,99 @@ def test_month_end_records_are_recognised_as_dated():
     assert removed["monthly.age_allowance"] == 1
 
 
+# ── a monthly report's header date must agree with its file date ─────────────
+# Robusta_Coffee_Age_Allowance_20261130.xlsx (created 2026-12-02) carries
+# 2026-12-30 in its header date cell, on both sheets. Published as is, 619's
+# sync refused every robusta window from 2026-12-03 on.
+
+def _age_allowance(month_end: str, header: str) -> dict:
+    return {"month_end": month_end, "report_date": header,
+            "valid": {"report_date": header, "buckets": []},
+            "transition": {"report_date": header, "buckets": []}}
+
+
+def test_a_header_date_a_month_past_its_file_date_is_replaced_by_the_file_date():
+    doc = {"monthly": {"age_allowance": [_age_allowance("2026-11-30", "2026-12-30")]}}
+    kept, corrected = publish_ice.reconcile_report_dates(doc)
+    record = kept["monthly"]["age_allowance"][0]
+    assert record["report_date"] == "2026-11-30"
+    assert record["valid"]["report_date"] == "2026-11-30"
+    assert record["transition"]["report_date"] == "2026-11-30"
+    assert corrected == [{"path": "monthly.age_allowance", "month_end": "2026-11-30",
+                          "header_report_date": "2026-12-30",
+                          "published_report_date": "2026-11-30"}]
+
+
+@pytest.mark.parametrize("month_end, header", [
+    ("2026-10-30", "2026-10-31"),   # file on the last business day, header on the calendar month-end
+    ("2026-09-30", "2026-09-30"),
+    ("2026-06-01", "2026-05-29"),   # weekend month-end: Monday file, Friday header
+])
+def test_a_header_date_close_to_its_file_date_is_kept(month_end, header):
+    doc = {"monthly": {"age_allowance": [_age_allowance(month_end, header)]}}
+    kept, corrected = publish_ice.reconcile_report_dates(doc)
+    assert kept["monthly"]["age_allowance"][0]["report_date"] == header
+    assert kept["monthly"]["age_allowance"][0]["valid"]["report_date"] == header
+    assert corrected == []
+
+
+def test_a_corrected_report_publishes_inside_its_window_and_says_so(tmp_path, monkeypatch):
+    """End to end through publish(): the 2026-12-04 robusta window, as fetched.
+
+    Every dated record must sit inside [trimmed_before, window.end] — the bound
+    619's sync applies — and the substitution is recorded, not silent. The
+    second record is why the correction runs before the trim: a header date
+    pushed a month forward would otherwise keep a pre-window month alive."""
+    stage = tmp_path / "_stage"
+    out = tmp_path / "data" / "ice"
+    stage.mkdir(parents=True)
+    out.mkdir(parents=True)
+    monkeypatch.setattr(publish_ice, "STAGE", stage)
+    monkeypatch.setattr(publish_ice, "OUT", out)
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text('{"catalog_version": 1, "generated_at": "x", "datasets": []}')
+    monkeypatch.setattr(publish_ice, "CATALOG", catalog)
+
+    window = {"snapshots": [{"date": "2026-12-02"}, {"date": "2026-12-03"}],
+              "monthly": {"age_allowance": [_age_allowance("2026-10-30", "2026-11-30"),
+                                            _age_allowance("2026-11-30", "2026-12-30")]}}
+    (stage / "certified_stocks_robusta.json").write_text(json.dumps(window))
+
+    publish_ice.publish("2026-11-21", markets=("certified_stocks_robusta",))
+
+    payload = json.loads((out / "certified_stocks_robusta_latest.json").read_text())
+    status = json.loads((out / "certified_stocks_robusta_latest.status.json").read_text())
+    published = payload["monthly"]["age_allowance"]
+    assert [r["month_end"] for r in published] == ["2026-11-30"]
+    assert published[0]["report_date"] == "2026-11-30"
+    assert status["trimmed_records"] == {"monthly.age_allowance": 1}
+    assert [c["header_report_date"] for c in status["report_date_corrections"]] == [
+        "2026-11-30", "2026-12-30"]
+    start, end = status["trimmed_before"], status["window"]["end"]
+    assert all(start <= r["report_date"] <= end for r in published)
+
+
+def test_a_status_without_corrections_carries_no_corrections_key(tmp_path, monkeypatch):
+    stage = tmp_path / "_stage"
+    out = tmp_path / "data" / "ice"
+    stage.mkdir(parents=True)
+    out.mkdir(parents=True)
+    monkeypatch.setattr(publish_ice, "STAGE", stage)
+    monkeypatch.setattr(publish_ice, "OUT", out)
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text('{"catalog_version": 1, "generated_at": "x", "datasets": []}')
+    monkeypatch.setattr(publish_ice, "CATALOG", catalog)
+
+    window = {"snapshots": [{"date": "2026-11-02"}],
+              "monthly": {"age_allowance": [_age_allowance("2026-10-30", "2026-10-31")]}}
+    (stage / "certified_stocks_robusta.json").write_text(json.dumps(window))
+
+    publish_ice.publish("2026-10-20", markets=("certified_stocks_robusta",))
+
+    status = json.loads((out / "certified_stocks_robusta_latest.status.json").read_text())
+    assert "report_date_corrections" not in status
+
+
 # ── the rail refuses rather than publishing history ──────────────────────────
 
 def test_publishing_a_history_sized_payload_is_refused(tmp_path, monkeypatch):

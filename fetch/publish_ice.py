@@ -106,6 +106,61 @@ def trim_to_window(doc: dict, cutoff: str) -> tuple[dict, dict]:
     return walk(doc), removed
 
 
+# A monthly report carries two dates of its own: `month_end`, the date ICE names
+# the file by (Robusta_Coffee_Age_Allowance_YYYYMMDD.xlsx), and `report_date`,
+# the date cell in the workbook's header that the shared parser reads. Over the
+# 31 months 619 holds (2024-04 to 2026-10) they agree to within one day — the
+# header gives the calendar month-end where the file is dated the last business
+# day (2026-10-30 file, 2026-10-31 header). A weekend month-end lets the file
+# date move up to two days either side, so five days covers every legitimate
+# pairing and is far short of a slipped month.
+#
+# Robusta_Coffee_Age_Allowance_20261130.xlsx (created 2026-12-02) printed
+# 2026-12-30 in that header cell — a month after its own file date and four
+# weeks after it was published. Published as is (first in the 2026-12-03 00:34Z
+# window), it made 619's sync refuse the whole robusta window — a record past
+# the window end — on every run since, and had it gone through it would have
+# stretched the cohort ageing
+# that reads `max(month_end, report_date)` by a month. A header date that
+# contradicts the file's own name is a typo in the header, so the file date is
+# published in its place and the substitution is recorded in the status sidecar
+# — never silently.
+REPORT_DATE_MAX_SKEW_DAYS = 5
+
+
+def reconcile_report_dates(doc: dict) -> tuple[dict, list[dict]]:
+    """Replace a monthly report's header date that contradicts its file date.
+
+    Applies to every `monthly.*` record carrying both `month_end` and
+    `report_date`, and to the `report_date` of the sheets nested in it (the
+    age-allowance `valid` and `transition` tables read the same header cell).
+    Returns the document and one entry per corrected record.
+    """
+    corrections: list[dict] = []
+    for section, records in (doc.get("monthly") or {}).items():
+        if not isinstance(records, list):
+            continue
+        for record in records:
+            if not isinstance(record, dict):
+                continue
+            file_date, header = record.get("month_end"), record.get("report_date")
+            if not (isinstance(file_date, str) and isinstance(header, str)):
+                continue
+            try:
+                skew = (date.fromisoformat(header[:10]) - date.fromisoformat(file_date[:10])).days
+            except ValueError:
+                continue
+            if abs(skew) <= REPORT_DATE_MAX_SKEW_DAYS:
+                continue
+            record["report_date"] = file_date
+            for sheet in record.values():
+                if isinstance(sheet, dict) and sheet.get("report_date") == header:
+                    sheet["report_date"] = file_date
+            corrections.append({"path": f"monthly.{section}", "month_end": file_date,
+                                "header_report_date": header, "published_report_date": file_date})
+    return doc, corrections
+
+
 def _record_telemetry(orchestrate, out: dict) -> None:
     """Write ice_run_stats.json and print the request picture.
 
@@ -454,6 +509,9 @@ def publish(cutoff: str, dry_run: bool = False, *, markets: tuple[str, ...] = MA
 
         raw = json.loads(staged.read_text())
         kept, dropped = prune(raw, SPECS[market])
+        # Before the trim: the trim keys on report_date first, so a header date
+        # pushed a month forward would also keep an out-of-window month alive.
+        kept, corrected = reconcile_report_dates(kept)
         kept, trimmed = trim_to_window(kept, cutoff)
 
         snapshots = kept.get("snapshots") or []
@@ -476,6 +534,8 @@ def publish(cutoff: str, dry_run: bool = False, *, markets: tuple[str, ...] = MA
             "trimmed_before": cutoff,
             "trimmed_records": trimmed,
         }
+        if corrected:
+            status["report_date_corrections"] = corrected
         if notes:
             status.update(notes)
 
@@ -483,6 +543,10 @@ def publish(cutoff: str, dry_run: bool = False, *, markets: tuple[str, ...] = MA
               f"{status['window'] or '—'} · {len(body)/1000:.0f} kB")
         if dropped:
             print(f"[publish]   dropped (not raw): {', '.join(sorted(dropped))}")
+        for c in corrected:
+            print(f"::warning::{market}: {c['path']} {c['month_end']} — header date "
+                  f"{c['header_report_date']} contradicts the file date; published "
+                  f"report_date {c['published_report_date']}")
         if trimmed:
             total = sum(trimmed.values())
             print(f"[publish]   trimmed {total} record(s) older than {cutoff}: "

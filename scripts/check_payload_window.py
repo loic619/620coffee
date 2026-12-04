@@ -20,7 +20,12 @@ Two independent assertions, because either alone can be defeated:
      MAX_HORIZON_DAYS. A bug that declared a five-year cutoff would otherwise
      make assertion 2 vacuous.
   2. No dated record anywhere in the payload may fall before that declared
-     window.
+     window — nor, when the status names a window end, after it. The upper
+     bound is the one 619's sync applies (consume_620._records_outside_window);
+     without it here, a record dated past the window end passed this check and
+     was published, and 619 refused the whole payload instead. That happened
+     from 2026-12-03: the robusta age-allowance report for 2026-11-30 carried a
+     header date of 2026-12-30 (fixed in publish_ice.reconcile_report_dates).
 """
 
 from __future__ import annotations
@@ -89,10 +94,15 @@ def check_payload(payload_path: Path, status_path: Path, today: date) -> list[st
 
     # 2. Does every record actually sit inside it?
     payload = json.loads(payload_path.read_text())
+    end = (status.get("window") or {}).get("end")
+    end = end[:10] if isinstance(end, str) and ISO_DATE.match(end) else None
     outside: dict[str, list[str]] = {}
+    beyond: dict[str, list[str]] = {}
     for path, stamp in dated_records(payload):
         if stamp < declared:
             outside.setdefault(path or "(root)", []).append(stamp)
+        elif end and stamp > end:
+            beyond.setdefault(path or "(root)", []).append(stamp)
 
     for path, stamps in sorted(outside.items()):
         stamps.sort()
@@ -100,6 +110,12 @@ def check_payload(payload_path: Path, status_path: Path, today: date) -> list[st
             f"{name}: {len(stamps)} record(s) under '{path}' predate the declared "
             f"window {declared} (oldest {stamps[0]}) — accumulated history must not "
             f"be published")
+    for path, stamps in sorted(beyond.items()):
+        stamps.sort()
+        problems.append(
+            f"{name}: {len(stamps)} record(s) under '{path}' postdate the window end "
+            f"{end} (newest {stamps[-1]}) — 619's sync refuses the whole payload on "
+            f"this, so it is refused here first")
 
     if not problems:
         total = sum(1 for _ in dated_records(payload))

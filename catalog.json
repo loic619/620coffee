@@ -1,6 +1,6 @@
 {
   "catalog_version": 1,
-  "generated_at": "2026-12-05T04:28:46Z",
+  "generated_at": "2026-12-05T04:58:22Z",
   "datasets": [
     {
       "id": "ice.certified_stocks_arabica_latest",
@@ -26,12 +26,12 @@
       "source": "ice",
       "path": "data/ice/certified_stocks_robusta_latest.json",
       "format": "json",
-      "bytes": 28844,
-      "sha256": "27f30ae938d757603a8f8937753d2305eff0651c82ac212d26c8cccb93290b98",
-      "updated_at": "2026-12-05T04:20:30Z",
+      "bytes": 39110,
+      "sha256": "4c2480f875f77758098e604c13d1534927ca659d679070bbe02208df411762cf",
+      "updated_at": "2026-12-05T04:58:20Z",
       "cadence": "daily",
       "coverage": {
-        "start": "2026-12-04",
+        "start": "2026-11-27",
         "end": "2026-12-04"
       },
       "upstream": "https://www.ice.com/"

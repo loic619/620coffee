@@ -1,26 +1,26 @@
 {
- "as_of": "2026-12-08",
+ "as_of": "2026-12-09",
  "daily_fetched": [
-  "2026-12-04",
   "2026-12-07",
-  "2026-12-08"
+  "2026-12-08",
+  "2026-12-09"
  ],
- "generated_at": "2026-12-09T14:38:40+00:00",
+ "generated_at": "2026-12-10T17:17:56+00:00",
  "latest_detail": {
   "stock_report": {
-   "cut_off_date": "2026-12-07",
+   "cut_off_date": "2026-12-08",
    "grand_total": {
     "non_tend": 16,
-    "suspended": 19,
-    "with_val_cert": 6132
+    "suspended": 4,
+    "with_val_cert": 6136
    },
    "ports": [
     {
      "non_tend": 16,
      "port_id": "ANT",
      "port_name": "Antwerp",
-     "suspended": 19,
-     "with_val_cert": 5075
+     "suspended": 4,
+     "with_val_cert": 5079
     },
     {
      "non_tend": 0,
@@ -101,7 +101,7 @@
     }
    ]
   },
-  "stock_report_url": "https://www.ice.com/marketdata/publicdocs/liffe/coffee/stock_reports/Stock_Report_RC_20261208_103715.csv"
+  "stock_report_url": "https://www.ice.com/marketdata/publicdocs/liffe/coffee/stock_reports/Stock_Report_RC_20261209_103152.csv"
  },
  "monthly": {
   "age_allowance": [
@@ -1424,13 +1424,6 @@
   "grading_appeals": [],
   "grading_overview": [
    {
-    "date": "2026-12-04",
-    "forecast_lots": 140,
-    "queue_lots": 0,
-    "report_date": "2026-12-04",
-    "total_pending_lots": 140
-   },
-   {
     "date": "2026-12-07",
     "forecast_lots": 0,
     "queue_lots": 0,
@@ -1443,54 +1436,16 @@
     "queue_lots": 0,
     "report_date": "2026-12-08",
     "total_pending_lots": 60
+   },
+   {
+    "date": "2026-12-09",
+    "forecast_lots": 200,
+    "queue_lots": 0,
+    "report_date": "2026-12-09",
+    "total_pending_lots": 200
    }
   ],
   "gradings": [
-   {
-    "date": "2026-12-04",
-    "entries": [
-     {
-      "allowance_cts_lb": -30.0,
-      "class": 2,
-      "lots": 105,
-      "origin": "Brazilian Conillon",
-      "port": "ANT",
-      "section": "CONTINENTAL LOTS",
-      "tenderable": true
-     },
-     {
-      "allowance_cts_lb": -60.0,
-      "class": 3,
-      "lots": 8,
-      "origin": "Brazilian Conillon",
-      "port": "ANT",
-      "section": "CONTINENTAL LOTS",
-      "tenderable": true
-     },
-     {
-      "allowance_cts_lb": -90.0,
-      "class": 4,
-      "lots": 7,
-      "origin": "Brazilian Conillon",
-      "port": "ANT",
-      "section": "CONTINENTAL LOTS",
-      "tenderable": true
-     }
-    ],
-    "panel_date": "2026-12-04",
-    "panel_time": "08:00",
-    "report_date": "2026-12-04",
-    "report_time": "17:04",
-    "summary": {
-     "lots_graded_month": 487,
-     "lots_graded_today": 120,
-     "non_tenderable_month": 0,
-     "non_tenderable_today": 0,
-     "tenderable_month": 487,
-     "tenderable_today": 120
-    },
-    "url": "https://www.ice.com/marketdata/publicdocs/liffe/coffee/gradings/gradrc_261204-1.txt"
-   },
    {
     "date": "2026-12-07",
     "entries": [
@@ -1554,32 +1509,6 @@
   {
    "by_port_lots": {
     "AMS": 0,
-    "ANT": 5103,
-    "BAR": 0,
-    "BRE": 0,
-    "FEL": 0,
-    "HAM": 0,
-    "LEH": 0,
-    "LIV": 0,
-    "LON": 1068,
-    "NOR": 0,
-    "ROT": 0,
-    "TRI": 7
-   },
-   "cut_off_date": "2026-12-03",
-   "date": "2026-12-04",
-   "lots_bought_today": 0,
-   "lots_graded_today": 120,
-   "lots_sold_today": 0,
-   "non_tend_lots": 16,
-   "suspended_lots": 19,
-   "tenders_today": 0,
-   "total_bags_60kg_equivalent": 1029667,
-   "total_lots_certified": 6178
-  },
-  {
-   "by_port_lots": {
-    "AMS": 0,
     "ANT": 5075,
     "BAR": 0,
     "BRE": 0,
@@ -1602,6 +1531,32 @@
    "tenders_today": 0,
    "total_bags_60kg_equivalent": 1022000,
    "total_lots_certified": 6132
+  },
+  {
+   "by_port_lots": {
+    "AMS": 0,
+    "ANT": 5079,
+    "BAR": 0,
+    "BRE": 0,
+    "FEL": 0,
+    "HAM": 0,
+    "LEH": 0,
+    "LIV": 0,
+    "LON": 1050,
+    "NOR": 0,
+    "ROT": 0,
+    "TRI": 7
+   },
+   "cut_off_date": "2026-12-08",
+   "date": "2026-12-09",
+   "lots_bought_today": 0,
+   "lots_graded_today": 0,
+   "lots_sold_today": 0,
+   "non_tend_lots": 16,
+   "suspended_lots": 4,
+   "tenders_today": 0,
+   "total_bags_60kg_equivalent": 1022667,
+   "total_lots_certified": 6136
   }
  ]
 }

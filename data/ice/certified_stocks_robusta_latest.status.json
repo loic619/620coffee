@@ -1,20 +1,20 @@
 {
   "dataset": "ice.certified_stocks_robusta",
   "ok": true,
-  "fetched_at": "2026-12-10T17:17:56Z",
+  "fetched_at": "2026-12-11T16:41:02Z",
   "payload": "certified_stocks_robusta_latest.json",
-  "sha256": "793cef947b4055c1d53000a004436a76e2c1de2824fc7887ee0cc322403ab78f",
-  "bytes": 29854,
-  "snapshots": 2,
+  "sha256": "588a0dfdf4bd4a8399dc4342de2082755fb61e2910e89f2756499810c36e4ddb",
+  "bytes": 30145,
+  "snapshots": 3,
   "window": {
     "start": "2026-12-08",
-    "end": "2026-12-09"
+    "end": "2026-12-10"
   },
   "errors": [],
   "dropped_fields": [
     "port_peaks"
   ],
-  "trimmed_before": "2026-11-27",
+  "trimmed_before": "2026-11-28",
   "trimmed_records": {
     "monthly.iss_recv_monthly": 1,
     "monthly.age_allowance": 2
@@ -30,21 +30,13 @@
   "budget": {
     "total_min": 125.0,
     "reserve_min": 9.0,
-    "elapsed_min": 120.7,
-    "sweep_cut": {
-      "day": "2026-12-07",
-      "stopped_before": "105421",
-      "candidates_walked": 1471,
-      "candidates_total": 1810
-    },
+    "elapsed_min": 23.0,
+    "sweep_cut": null,
     "skipped_pulls": {}
   },
   "gap_sweep": {
     "found": [
-      "2026-12-09"
-    ],
-    "budget_cut": [
-      "2026-12-07"
+      "2026-12-10"
     ]
   }
 }

@@ -1,18 +1,18 @@
 {
- "as_of": "2026-12-10",
+ "as_of": "2026-12-11",
  "daily_fetched": [
-  "2026-12-08",
   "2026-12-09",
-  "2026-12-10"
+  "2026-12-10",
+  "2026-12-11"
  ],
- "generated_at": "2026-12-11T16:41:02+00:00",
+ "generated_at": "2026-12-12T16:02:35+00:00",
  "latest_detail": {
   "stock_report": {
-   "cut_off_date": "2026-12-09",
+   "cut_off_date": "2026-12-10",
    "grand_total": {
     "non_tend": 16,
     "suspended": 4,
-    "with_val_cert": 6136
+    "with_val_cert": 6165
    },
    "ports": [
     {
@@ -20,7 +20,7 @@
      "port_id": "ANT",
      "port_name": "Antwerp",
      "suspended": 4,
-     "with_val_cert": 5079
+     "with_val_cert": 5108
     },
     {
      "non_tend": 0,
@@ -101,7 +101,7 @@
     }
    ]
   },
-  "stock_report_url": "https://www.ice.com/marketdata/publicdocs/liffe/coffee/stock_reports/Stock_Report_RC_20261210_103330.csv"
+  "stock_report_url": "https://www.ice.com/marketdata/publicdocs/liffe/coffee/stock_reports/Stock_Report_RC_20261211_103510.csv"
  },
  "monthly": {
   "age_allowance": [
@@ -1424,13 +1424,6 @@
   "grading_appeals": [],
   "grading_overview": [
    {
-    "date": "2026-12-08",
-    "forecast_lots": 60,
-    "queue_lots": 0,
-    "report_date": "2026-12-08",
-    "total_pending_lots": 60
-   },
-   {
     "date": "2026-12-09",
     "forecast_lots": 200,
     "queue_lots": 0,
@@ -1443,6 +1436,13 @@
     "queue_lots": 0,
     "report_date": "2026-12-10",
     "total_pending_lots": 90
+   },
+   {
+    "date": "2026-12-11",
+    "forecast_lots": 0,
+    "queue_lots": 0,
+    "report_date": "2026-12-11",
+    "total_pending_lots": 0
    }
   ],
   "gradings": [
@@ -1490,6 +1490,42 @@
      "tenderable_today": 196
     },
     "url": "https://www.ice.com/marketdata/publicdocs/liffe/coffee/gradings/gradrc_261210-1.txt"
+   },
+   {
+    "date": "2026-12-11",
+    "entries": [
+     {
+      "allowance_cts_lb": 0.0,
+      "class": 1,
+      "lots": 9,
+      "origin": "Brazilian Conillon",
+      "port": "ANT",
+      "section": "CONTINENTAL LOTS",
+      "tenderable": true
+     },
+     {
+      "allowance_cts_lb": -30.0,
+      "class": 2,
+      "lots": 83,
+      "origin": "Brazilian Conillon",
+      "port": "ANT",
+      "section": "CONTINENTAL LOTS",
+      "tenderable": true
+     }
+    ],
+    "panel_date": "2026-12-11",
+    "panel_time": "08:00",
+    "report_date": "2026-12-11",
+    "report_time": "17:00",
+    "summary": {
+     "lots_graded_month": 978,
+     "lots_graded_today": 92,
+     "non_tenderable_month": 0,
+     "non_tenderable_today": 0,
+     "tenderable_month": 978,
+     "tenderable_today": 92
+    },
+    "url": "https://www.ice.com/marketdata/publicdocs/liffe/coffee/gradings/gradrc_261211-1.txt"
    }
   ],
   "infested_warrants": [],
@@ -1497,32 +1533,6 @@
   "tenders": []
  },
  "snapshots": [
-  {
-   "by_port_lots": {
-    "AMS": 0,
-    "ANT": 5075,
-    "BAR": 0,
-    "BRE": 0,
-    "FEL": 0,
-    "HAM": 0,
-    "LEH": 0,
-    "LIV": 0,
-    "LON": 1050,
-    "NOR": 0,
-    "ROT": 0,
-    "TRI": 7
-   },
-   "cut_off_date": "2026-12-07",
-   "date": "2026-12-08",
-   "lots_bought_today": 0,
-   "lots_graded_today": 0,
-   "lots_sold_today": 0,
-   "non_tend_lots": 16,
-   "suspended_lots": 19,
-   "tenders_today": 0,
-   "total_bags_60kg_equivalent": 1022000,
-   "total_lots_certified": 6132
-  },
   {
    "by_port_lots": {
     "AMS": 0,
@@ -1574,6 +1584,32 @@
    "tenders_today": 0,
    "total_bags_60kg_equivalent": 1022667,
    "total_lots_certified": 6136
+  },
+  {
+   "by_port_lots": {
+    "AMS": 0,
+    "ANT": 5108,
+    "BAR": 0,
+    "BRE": 0,
+    "FEL": 0,
+    "HAM": 0,
+    "LEH": 0,
+    "LIV": 0,
+    "LON": 1050,
+    "NOR": 0,
+    "ROT": 0,
+    "TRI": 7
+   },
+   "cut_off_date": "2026-12-10",
+   "date": "2026-12-11",
+   "lots_bought_today": 0,
+   "lots_graded_today": 92,
+   "lots_sold_today": 0,
+   "non_tend_lots": 16,
+   "suspended_lots": 4,
+   "tenders_today": 0,
+   "total_bags_60kg_equivalent": 1027500,
+   "total_lots_certified": 6165
   }
  ]
 }

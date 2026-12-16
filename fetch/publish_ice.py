@@ -34,12 +34,14 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 from collections import Counter
 from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "fetch"))
@@ -109,6 +111,49 @@ def trim_to_window(doc: dict, cutoff: str) -> tuple[dict, dict]:
         return value
 
     return walk(doc), removed
+
+
+# ── Records newer than the window end are held back, not published ──────────
+#
+# A payload's window end is its newest stock-report snapshot. The per-day
+# sources (gradings, grading overview, tenders, iss/recv) are fetched for every
+# window day whether or not that day's stock report was found, so a day whose
+# report is still missing leaves records dated AFTER the window end. 619's sync
+# refuses the whole payload on any such record, and check_payload_window.py
+# refuses it here first: run 48053258040 (2026-12-08) lost its whole robusta
+# window to 2026-12-07's gradings and grading overview, because 2026-12-07's
+# stock report had not been found and the window ended 2026-12-04.
+#
+# Widening the window end to the newest record instead would publish a window
+# claiming coverage of a day that has no snapshot, and 619 keys its coverage on
+# that end. Holding the records back loses nothing: 620's stage starts empty, so
+# every run re-fetches the per-day sources of every window day, and the held
+# records are published by the first run whose window end reaches their date.
+# Counted in the status sidecar, never silent.
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}")
+
+
+def hold_back_after(doc: dict, end: str) -> tuple[dict, dict]:
+    """Drop dated records later than `end` (the newest snapshot date) from every
+    nested list. Same walk as trim_to_window, upper bound instead of lower; only
+    full ISO dates count, as in check_payload_window.py."""
+    held: dict[str, int] = {}
+
+    def walk(value, path=""):
+        if isinstance(value, list):
+            kept = []
+            for item in value:
+                stamp = _record_date(item)
+                if stamp is not None and _ISO_DATE.match(stamp) and stamp > end:
+                    held[path] = held.get(path, 0) + 1
+                    continue
+                kept.append(walk(item, path))
+            return kept
+        if isinstance(value, dict):
+            return {k: walk(v, f"{path}.{k}" if path else k) for k, v in value.items()}
+        return value
+
+    return walk(doc), held
 
 
 # A monthly report carries two dates of its own: `month_end`, the date ICE names
@@ -347,7 +392,10 @@ def _budgeted_stock_report(original, budget: Budget, known=None):
             print(f"::warning::[budget] tier-2 sweep for {d} stopped at {at} "
                   f"({index}/{total} candidates, {budget.elapsed_min():.0f} min into the "
                   f"robusta pass) — not found inside the budget. This is a budget stop, "
-                  f"not a LATE RELEASE; later runs retry {d} through tiers 0 and 1.",
+                  f"not a LATE RELEASE. The next run whose window still holds {d} "
+                  f"sweeps it again (gap sweep, tiers 1 and 2), resuming at {at} from "
+                  f"the committed sweep cursor; once {d} leaves every run's window, "
+                  f"only a dispatch with a wider `days` reaches it.",
                   flush=True)
             return None, None
     return pull_stock_report
@@ -436,8 +484,8 @@ def _holding(original, robusta_path: Path, held: list[str]):
 # walks at most one sweep window's worth of tier-2 seconds, as before; the cap
 # below bounds the tier-1 guesses (~40 GETs a day) that come on top. With no
 # budget only the newest gap is searched, which is what run() did on its own.
-# 620 commits no cursor, so a day a run could not finish is searched again,
-# from the start, by the next run whose window still holds it.
+# A day a run could not finish is searched again by the next run whose window
+# still holds it, resuming from the committed sweep cursor (below).
 GAP_SWEEP_MAX_DAYS = 4
 
 
@@ -519,6 +567,152 @@ def sweep_gaps(orchestrate, pull, gaps: list[date], searched: dict[str, bool], *
     return {k: v for k, v in outcome.items() if v}
 
 
+# ── Sweep cursor: an unfinished tier-2 walk resumes on the next run ──────────
+#
+# orchestrate keeps ONE resume point, {"date", "last_tried"}, in
+# stock_report_cursor.json. That file is per-run here (git-ignored, and a hosted
+# runner starts clean), so every run restarted the walk at 10:29:50. Run
+# 48053258040 (2026-12-08) walked 2026-12-07 to 10:56:55 inside its budget and
+# stopped; the next run's gap sweep began again at 10:29:50 and the 184 seconds
+# left were never reached.
+#
+# Committing orchestrate's own file would not be enough: it holds one date, and
+# the gap sweep walks several days per run, so a later day's walk overwrites an
+# earlier day's resume point (and a sweep-found day's finally block rewrites the
+# cursor it has just cleared). orchestrate.py must also stay byte-identical with
+# 619. So 620 keeps its own per-date store beside it, stock_report_sweep_cursor
+# .json, committed by scripts/commit_ice_window.sh with the hit log, and hands
+# orchestrate the one entry for the day it is about to sweep.
+#
+# Committed rather than kept in actions/cache: the commit step already exists
+# and runs after every publish; a cache entry is immutable per key, evicted
+# after 7 days unused, and scoped by branch, so "always restore the newest"
+# needs a unique key per run plus a restore-key prefix, and a dispatch on
+# another ref would not see it. The file holds dates and HHMMSS seconds
+# already ruled out — public facts of the same kind as the committed hit log.
+#
+# Safety, because a wrong resume point loses a day for good:
+#   * entries are keyed by date, so one date's cursor can never skip another's
+#     seconds;
+#   * a date found by any tier clears its own entry;
+#   * an entry is honoured only if its walk happened after the window's last
+#     second had passed on that date, plus an hour (PUBLISH_TZ below). A 404
+#     asked before the file could exist rules nothing out;
+#   * an unreadable file, a malformed entry or a second outside the sweep
+#     window is ignored (warned): the walk then starts at the top, which costs
+#     time and never data.
+SWEEP_CURSOR_NAME = "stock_report_sweep_cursor.json"
+SWEEP_CURSOR_KEEP = 60
+# The HHMMSS in ICE's stock-report file name is US Eastern time, not UTC and
+# not London: the reports appear after ~15:00 UTC (observed by the operator as
+# "after 22:00 UTC+7"), and 10:34 ET is 15:34 UTC in winter, where 10:34 London
+# would be 10:34 UTC. No run's log can show it directly: before 18:00 UTC the
+# anchor is the prior business day, so no run asks for day D before the evening
+# of D. Using New York here only makes the settle check stricter if that is
+# ever wrong (10:59:59 ET is later than 10:59:59 London on every date).
+PUBLISH_TZ = ZoneInfo("America/New_York")
+CURSOR_SETTLE = timedelta(hours=1)
+_HHMMSS = re.compile(r"^\d{6}$")
+
+
+def sweep_cursor_path(orchestrate) -> Path:
+    return Path(orchestrate.STOCK_REPORT_CURSOR_PATH).with_name(SWEEP_CURSOR_NAME)
+
+
+def load_sweep_cursors(orchestrate) -> dict[str, dict]:
+    """date ISO -> {"last_tried", "at"}. Missing file -> {}; unreadable -> {} (warned)."""
+    path = sweep_cursor_path(orchestrate)
+    if not path.is_file():
+        return {}
+    try:
+        sweeps = json.loads(path.read_text()).get("sweeps")
+        if not isinstance(sweeps, dict):
+            raise ValueError("no 'sweeps' mapping")
+    except (OSError, ValueError, AttributeError) as e:
+        print(f"::warning::[cursor] {path.name} unreadable ({type(e).__name__}: {e}); "
+              f"every sweep starts at the top of the window", flush=True)
+        return {}
+    return {k: v for k, v in sweeps.items() if isinstance(v, dict)}
+
+
+def save_sweep_cursors(orchestrate, sweeps: dict[str, dict]) -> None:
+    keep = dict(sorted(sweeps.items())[-SWEEP_CURSOR_KEEP:])
+    doc = {"note": "Per-date tier-2 sweep resume points for the robusta stock report: "
+                   "the last HHMMSS already ruled out (404) and when (UTC). Written and "
+                   "read by fetch/publish_ice.py; an entry is cleared when its date is found.",
+           "sweeps": keep}
+    sweep_cursor_path(orchestrate).write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
+
+
+def window_settled_at(orchestrate, d: date) -> datetime:
+    """When a 404 for `d` becomes durable: the sweep window's last second on
+    that date, in the file name's time zone, plus CURSOR_SETTLE."""
+    h, m, s = orchestrate.STOCK_REPORT_SWEEP_RANGE[1]
+    return datetime(d.year, d.month, d.day, h, m, s, tzinfo=PUBLISH_TZ) + CURSOR_SETTLE
+
+
+def resume_point(orchestrate, sweeps: dict[str, dict], d: date) -> str | None:
+    """The second to resume after for `d`, or None to walk from the top."""
+    iso = d.isoformat()
+    entry = sweeps.get(iso)
+    if not entry:
+        return None
+    last, at = entry.get("last_tried"), entry.get("at")
+    lo, hi = (f"{h:02d}{m:02d}{s:02d}" for h, m, s in orchestrate.STOCK_REPORT_SWEEP_RANGE)
+    try:
+        if not (isinstance(last, str) and _HHMMSS.match(last) and lo <= last <= hi):
+            raise ValueError(f"last_tried {last!r} is not a second in {lo}-{hi}")
+        when = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
+        if when.tzinfo is None:
+            raise ValueError(f"at {at!r} has no time zone")
+    except ValueError as e:
+        print(f"::warning::[cursor] {iso}: entry ignored ({e}); sweeping from the top",
+              flush=True)
+        return None
+    settled = window_settled_at(orchestrate, d)
+    if when < settled:
+        print(f"::warning::[cursor] {iso}: entry written {at}, before the window "
+              f"settled ({settled.astimezone(UTC).isoformat()}); ignored", flush=True)
+        return None
+    return last
+
+
+def _resuming(original, orchestrate):
+    """pull_stock_report with a per-date resume point, kept in the committed
+    store. Wraps orchestrate's function, never edits it."""
+    def pull_stock_report(d, *, sweep=True):
+        iso = d.isoformat()
+        sweeps = load_sweep_cursors(orchestrate)
+        resume = resume_point(orchestrate, sweeps, d) if sweep else None
+        if sweep:
+            # Hand orchestrate this date's entry, and only it. Its tried_tier1
+            # list is a different fact and is left as it is.
+            run_cursor = {k: v for k, v in orchestrate._load_cursor().items()
+                          if k not in ("date", "last_tried")}
+            if resume:
+                run_cursor.update(date=iso, last_tried=resume)
+            Path(orchestrate.STOCK_REPORT_CURSOR_PATH).write_text(json.dumps(run_cursor, indent=2))
+        url = None
+        try:
+            url, parsed = original(d, sweep=sweep)
+            return url, parsed
+        finally:
+            # Runs on a budget stop too (SweepBudgetExhausted passes through).
+            changed = False
+            if url is not None:
+                changed = sweeps.pop(iso, None) is not None
+            elif sweep:
+                after = orchestrate._load_cursor()
+                last = after.get("last_tried")
+                if after.get("date") == iso and isinstance(last, str) and last != resume:
+                    sweeps[iso] = {"last_tried": last,
+                                   "at": datetime.now(UTC).isoformat(timespec="seconds")}
+                    changed = True
+            if changed:
+                save_sweep_cursors(orchestrate, sweeps)
+    return pull_stock_report
+
+
 def _after_gap_sweep(inner, searched: dict[str, bool]):
     """pull_stock_report as run() sees it once the gap sweep has run: never a
     second sweep, and nothing at all for a day already searched and missed."""
@@ -568,7 +762,9 @@ def run_pass(which: str, days: int, *, budget: Budget | None = None) -> dict:
             orchestrate._load_existing_json, stage / "certified_stocks_robusta.json", held)
         gaps = gap_days(orchestrate, days_in_window)
         searched: dict[str, bool] = {}
-        pull = orchestrate.pull_stock_report
+        # Innermost: the resume point is handed over and read back around the
+        # real function, so a budget stop raised inside it is still recorded.
+        pull = _resuming(orchestrate.pull_stock_report, orchestrate)
         if budget is not None:
             attrs["_stock_report_sweep_times"] = _budgeted_sweep_times(
                 orchestrate._stock_report_sweep_times, budget)
@@ -662,6 +858,9 @@ def publish(cutoff: str, dry_run: bool = False, *, markets: tuple[str, ...] = MA
 
         snapshots = kept.get("snapshots") or []
         dates = sorted(s["date"] for s in snapshots if isinstance(s, dict) and s.get("date"))
+        held: dict[str, int] = {}
+        if dates:
+            kept, held = hold_back_after(kept, dates[-1])
 
         body = json.dumps(kept, indent=1, ensure_ascii=False, sort_keys=True) + "\n"
         digest = sha256_bytes(body.encode())
@@ -682,6 +881,11 @@ def publish(cutoff: str, dry_run: bool = False, *, markets: tuple[str, ...] = MA
         }
         if corrected:
             status["report_date_corrections"] = corrected
+        if held:
+            status["held_after_window_end"] = held
+            print(f"::warning::{market}: held back {sum(held.values())} record(s) dated "
+                  f"after the window end {dates[-1]} (that day's snapshot is not in yet): "
+                  + ", ".join(f"{k}={v}" for k, v in sorted(held.items())))
         if notes:
             status.update(notes)
 

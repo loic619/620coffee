@@ -31,6 +31,11 @@ git config user.email "github-actions[bot]@users.noreply.github.com"
 git add data/ice catalog.json CATALOG.md
 HITS=fetch/scraper/sources/ice_certified_stocks/stock_report_hits.json
 if [ -f "$HITS" ]; then git add "$HITS"; fi
+# The per-date sweep cursor, for the same reason: a sweep the budget cut short
+# resumes where it stopped on the next run instead of restarting at 10:29:50
+# (see "Sweep cursor" in fetch/publish_ice.py). Dates and seconds only.
+CURSOR=fetch/scraper/sources/ice_certified_stocks/stock_report_sweep_cursor.json
+if [ -f "$CURSOR" ]; then git add "$CURSOR"; fi
 if git diff --cached --quiet; then
   echo "No change in the published window ($label)."
   exit 0

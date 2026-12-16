@@ -100,8 +100,21 @@ published nothing):
   trim then dropped. `_load_existing_json` is wrapped to list those dates as
   stored snapshots of the robusta file; history is 619's.
 
+- **Sweeps resume across runs.** `pull_stock_report` is wrapped so each date's
+  resume point is read from, and written back to, the committed per-date
+  cursor (above).
+- **Records dated after the window end are held back** at publish, not
+  published: a day whose stock report is not found yet still has gradings and
+  a grading overview, and 619's sync refuses a payload carrying them (run
+  48053258040, 2026-12-08).
+
 These are 620 behaviours layered on an unchanged fetcher, so the parity
 statements above still hold for `orchestrate.py` itself.
+
+One known wording error is left in the parity-locked code: orchestrate's
+late-release message calls the sweep window (10:29:50–10:59:59) "UTC". The
+HHMMSS in ICE's file names is US Eastern time (reports appear ~15:30 UTC, i.e.
+after 22:00 UTC+7). Fix it in 619 first, then re-port.
 
 ## What was deliberately *not* ported
 
@@ -136,10 +149,19 @@ the code that wrote it, in CI and before every commit.
 must survive across runs or 620 would search differently from 619 on every
 fetch.
 
+**Also committed (620 only):** `stock_report_sweep_cursor.json`, the per-date
+resume points of tier-2 sweeps a budget cut short. Until 2026-12-16 nothing
+carried a sweep's progress across runs, so every run restarted at 10:29:50 and
+a day not found inside one budget was never walked to the end (2026-12-07:
+walked to 10:56:55 on 12-08, restarted from the top after). `publish_ice.py`
+owns this file and hands orchestrate the one entry it needs before each sweep;
+see "Sweep cursor" there for the safety rules (keyed by date, cleared when
+found, honoured only if written after the window had passed on that date).
+
 **Not committed:** `stock_report_cursor.json`, `ice_run_stats.json` and
-`fetch/state/` — see `.gitignore`. These are per-run: where an interrupted
-sweep got to, which dates tier 1 has already been spent on, request/throttle
-diagnostics, and block-notification edge state. None of them carry forward.
+`fetch/state/` — see `.gitignore`. These are per-run: orchestrate's single-date
+resume point (seeded from the file above), which dates tier 1 has already been
+spent on, request/throttle diagnostics, and block-notification edge state.
 Run stats go up as a 30-day workflow artifact instead, which is enough to
 compare 620's request economics against 619's without a churn commit per fetch.
 

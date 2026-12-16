@@ -1,18 +1,23 @@
 {
- "as_of": "2026-12-15",
+ "as_of": "2026-12-16",
  "daily_fetched": [
+  "2026-12-07",
+  "2026-12-08",
+  "2026-12-09",
+  "2026-12-10",
   "2026-12-11",
   "2026-12-14",
-  "2026-12-15"
+  "2026-12-15",
+  "2026-12-16"
  ],
- "generated_at": "2026-12-15T20:59:32+00:00",
+ "generated_at": "2026-12-16T20:16:01+00:00",
  "latest_detail": {
   "stock_report": {
-   "cut_off_date": "2026-12-14",
+   "cut_off_date": "2026-12-15",
    "grand_total": {
     "non_tend": 16,
     "suspended": 4,
-    "with_val_cert": 6183
+    "with_val_cert": 6166
    },
    "ports": [
     {
@@ -20,7 +25,7 @@
      "port_id": "ANT",
      "port_name": "Antwerp",
      "suspended": 4,
-     "with_val_cert": 5126
+     "with_val_cert": 5112
     },
     {
      "non_tend": 0,
@@ -34,7 +39,7 @@
      "port_id": "TRI",
      "port_name": "Trieste",
      "suspended": 0,
-     "with_val_cert": 7
+     "with_val_cert": 4
     },
     {
      "non_tend": 0,
@@ -101,15 +106,1356 @@
     }
    ]
   },
-  "stock_report_url": "https://www.ice.com/marketdata/publicdocs/liffe/coffee/stock_reports/Stock_Report_RC_20261215_103437.csv"
+  "stock_report_url": "https://www.ice.com/marketdata/publicdocs/liffe/coffee/stock_reports/Stock_Report_RC_20261216_103149.csv"
  },
  "monthly": {
-  "age_allowance": [],
-  "iss_recv_monthly": []
+  "age_allowance": [
+   {
+    "month_end": "2026-11-30",
+    "report_date": "2026-11-30",
+    "transition": {
+     "buckets": [
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 5430,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 5430,
+       "months_since_graded": 1
+      },
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 17690,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 17690,
+       "months_since_graded": 2
+      },
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 1660,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 3390,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 5050,
+       "months_since_graded": 3
+      },
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 8920,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 70
+       },
+       "grand_total_mt": 8990,
+       "months_since_graded": 4
+      },
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 4020,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 4020,
+       "months_since_graded": 5
+      },
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 2970,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 80,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 3050,
+       "months_since_graded": 6
+      },
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 2820,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 2820,
+       "months_since_graded": 7
+      },
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 210,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 2970,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 3180,
+       "months_since_graded": 8
+      },
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 1070,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 1070,
+       "months_since_graded": 9
+      },
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 560,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 560,
+       "months_since_graded": 10
+      },
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 2040,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 2040,
+       "months_since_graded": 11
+      },
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 1010,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 1010,
+       "months_since_graded": 12
+      },
+      {
+       "age_allowance_usd_per_mt": 5.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 1000,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 1000,
+       "months_since_graded": 13
+      },
+      {
+       "age_allowance_usd_per_mt": 10.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 0,
+       "months_since_graded": 14
+      },
+      {
+       "age_allowance_usd_per_mt": 15.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 0,
+       "months_since_graded": 15
+      },
+      {
+       "age_allowance_usd_per_mt": 20.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 0,
+       "months_since_graded": 16
+      },
+      {
+       "age_allowance_usd_per_mt": 25.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 1720,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 1720,
+       "months_since_graded": 17
+      },
+      {
+       "age_allowance_usd_per_mt": 30.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 20,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 20,
+       "months_since_graded": 18
+      },
+      {
+       "age_allowance_usd_per_mt": 35.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 240,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 620,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 860,
+       "months_since_graded": 19
+      },
+      {
+       "age_allowance_usd_per_mt": 40.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 120,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 120,
+       "months_since_graded": 20
+      },
+      {
+       "age_allowance_usd_per_mt": 45.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 60,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 60,
+       "months_since_graded": 21
+      },
+      {
+       "age_allowance_usd_per_mt": 50.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 0,
+       "months_since_graded": 22
+      },
+      {
+       "age_allowance_usd_per_mt": 55.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 470,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 470,
+       "months_since_graded": 23
+      },
+      {
+       "age_allowance_usd_per_mt": 60.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 20,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 20,
+       "months_since_graded": 24
+      },
+      {
+       "age_allowance_usd_per_mt": 65.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 0,
+       "months_since_graded": 25
+      },
+      {
+       "age_allowance_usd_per_mt": 70.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 0,
+       "months_since_graded": 26
+      },
+      {
+       "age_allowance_usd_per_mt": 75.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 0,
+       "months_since_graded": 27
+      },
+      {
+       "age_allowance_usd_per_mt": 80.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 0,
+       "months_since_graded": 28
+      },
+      {
+       "age_allowance_usd_per_mt": 85.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 100,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 100,
+       "months_since_graded": 29
+      },
+      {
+       "age_allowance_usd_per_mt": 90.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 10,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 210,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 220,
+       "months_since_graded": 30
+      }
+     ],
+     "grand_total_mt": 59500,
+     "ports": [
+      "AMS",
+      "ANT",
+      "BAR",
+      "BRE",
+      "FEL",
+      "GEN",
+      "HAM",
+      "LEH",
+      "LON",
+      "NYK",
+      "NOR",
+      "ROT",
+      "TRI"
+     ],
+     "report_date": "2026-11-30",
+     "totals_by_port": {
+      "AMS": 0,
+      "ANT": 48750,
+      "BAR": 0,
+      "BRE": 0,
+      "FEL": 0,
+      "GEN": 0,
+      "HAM": 0,
+      "LEH": 0,
+      "LON": 10680,
+      "NOR": 0,
+      "NYK": 0,
+      "ROT": 0,
+      "TRI": 70
+     }
+    },
+    "valid": {
+     "buckets": [
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 5430,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 5430,
+       "months_since_graded": 1
+      },
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 17690,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 17690,
+       "months_since_graded": 2
+      },
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 1660,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 3390,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 5050,
+       "months_since_graded": 3
+      },
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 8920,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 70
+       },
+       "grand_total_mt": 8990,
+       "months_since_graded": 4
+      },
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 4020,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 4020,
+       "months_since_graded": 5
+      },
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 2970,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 80,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 3050,
+       "months_since_graded": 6
+      },
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 2820,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 2820,
+       "months_since_graded": 7
+      },
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 210,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 2970,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 3180,
+       "months_since_graded": 8
+      },
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 1070,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 1070,
+       "months_since_graded": 9
+      },
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 560,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 560,
+       "months_since_graded": 10
+      },
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 2040,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 2040,
+       "months_since_graded": 11
+      },
+      {
+       "age_allowance_usd_per_mt": null,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 1010,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 1010,
+       "months_since_graded": 12
+      },
+      {
+       "age_allowance_usd_per_mt": 5.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 1000,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 1000,
+       "months_since_graded": 13
+      },
+      {
+       "age_allowance_usd_per_mt": 10.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 0,
+       "months_since_graded": 14
+      },
+      {
+       "age_allowance_usd_per_mt": 15.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 0,
+       "months_since_graded": 15
+      },
+      {
+       "age_allowance_usd_per_mt": 20.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 0,
+       "months_since_graded": 16
+      },
+      {
+       "age_allowance_usd_per_mt": 25.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 1720,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 1720,
+       "months_since_graded": 17
+      },
+      {
+       "age_allowance_usd_per_mt": 30.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 20,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 20,
+       "months_since_graded": 18
+      },
+      {
+       "age_allowance_usd_per_mt": 35.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 240,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 620,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 860,
+       "months_since_graded": 19
+      },
+      {
+       "age_allowance_usd_per_mt": 40.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 120,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 120,
+       "months_since_graded": 20
+      },
+      {
+       "age_allowance_usd_per_mt": 45.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 60,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 60,
+       "months_since_graded": 21
+      },
+      {
+       "age_allowance_usd_per_mt": 50.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 0,
+       "months_since_graded": 22
+      },
+      {
+       "age_allowance_usd_per_mt": 55.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 470,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 470,
+       "months_since_graded": 23
+      },
+      {
+       "age_allowance_usd_per_mt": 60.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 20,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 20,
+       "months_since_graded": 24
+      },
+      {
+       "age_allowance_usd_per_mt": 65.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 0,
+       "months_since_graded": 25
+      },
+      {
+       "age_allowance_usd_per_mt": 70.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 0,
+       "months_since_graded": 26
+      },
+      {
+       "age_allowance_usd_per_mt": 75.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 0,
+       "months_since_graded": 27
+      },
+      {
+       "age_allowance_usd_per_mt": 80.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 0,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 0,
+       "months_since_graded": 28
+      },
+      {
+       "age_allowance_usd_per_mt": 85.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 0,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 100,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 100,
+       "months_since_graded": 29
+      },
+      {
+       "age_allowance_usd_per_mt": 90.0,
+       "by_port": {
+        "AMS": 0,
+        "ANT": 10,
+        "BAR": 0,
+        "BRE": 0,
+        "FEL": 0,
+        "GEN": 0,
+        "HAM": 0,
+        "LEH": 0,
+        "LON": 210,
+        "NOR": 0,
+        "NYK": 0,
+        "ROT": 0,
+        "TRI": 0
+       },
+       "grand_total_mt": 220,
+       "months_since_graded": 30
+      }
+     ],
+     "grand_total_mt": 59500,
+     "ports": [
+      "AMS",
+      "ANT",
+      "BAR",
+      "BRE",
+      "FEL",
+      "GEN",
+      "HAM",
+      "LEH",
+      "LON",
+      "NYK",
+      "NOR",
+      "ROT",
+      "TRI"
+     ],
+     "report_date": "2026-11-30",
+     "totals_by_port": {
+      "AMS": 0,
+      "ANT": 48750,
+      "BAR": 0,
+      "BRE": 0,
+      "FEL": 0,
+      "GEN": 0,
+      "HAM": 0,
+      "LEH": 0,
+      "LON": 10680,
+      "NOR": 0,
+      "NYK": 0,
+      "ROT": 0,
+      "TRI": 70
+     }
+    }
+   }
+  ],
+  "iss_recv_monthly": [
+   {
+    "grand_total": {
+     "bought": 1874,
+     "sold": 1874
+    },
+    "members": [
+     {
+      "bought": 5,
+      "code": "ADU",
+      "sold": 3
+     },
+     {
+      "bought": 1866,
+      "code": "ICS",
+      "sold": 879
+     },
+     {
+      "bought": 0,
+      "code": "MFL",
+      "sold": 42
+     },
+     {
+      "bought": 3,
+      "code": "SCD",
+      "sold": 0
+     },
+     {
+      "bought": 0,
+      "code": "SLM",
+      "sold": 950
+     }
+    ],
+    "month": "2026-11",
+    "report_date": "2026-11-30"
+   }
+  ]
  },
  "recent_activity": {
   "grading_appeals": [],
   "grading_overview": [
+   {
+    "date": "2026-12-07",
+    "forecast_lots": 0,
+    "queue_lots": 0,
+    "report_date": "2026-12-07",
+    "total_pending_lots": 0
+   },
+   {
+    "date": "2026-12-08",
+    "forecast_lots": 60,
+    "queue_lots": 0,
+    "report_date": "2026-12-08",
+    "total_pending_lots": 60
+   },
+   {
+    "date": "2026-12-09",
+    "forecast_lots": 200,
+    "queue_lots": 0,
+    "report_date": "2026-12-09",
+    "total_pending_lots": 200
+   },
+   {
+    "date": "2026-12-10",
+    "forecast_lots": 90,
+    "queue_lots": 0,
+    "report_date": "2026-12-10",
+    "total_pending_lots": 90
+   },
    {
     "date": "2026-12-11",
     "forecast_lots": 0,
@@ -119,6 +1465,105 @@
    }
   ],
   "gradings": [
+   {
+    "date": "2026-12-07",
+    "entries": [
+     {
+      "allowance_cts_lb": 0.0,
+      "class": 1,
+      "lots": 8,
+      "origin": "Brazilian Conillon",
+      "port": "ANT",
+      "section": "CONTINENTAL LOTS",
+      "tenderable": true
+     },
+     {
+      "allowance_cts_lb": -30.0,
+      "class": 2,
+      "lots": 162,
+      "origin": "Brazilian Conillon",
+      "port": "ANT",
+      "section": "CONTINENTAL LOTS",
+      "tenderable": true
+     },
+     {
+      "allowance_cts_lb": -60.0,
+      "class": 3,
+      "lots": 32,
+      "origin": "Brazilian Conillon",
+      "port": "ANT",
+      "section": "CONTINENTAL LOTS",
+      "tenderable": true
+     },
+     {
+      "allowance_cts_lb": -90.0,
+      "class": 4,
+      "lots": 1,
+      "origin": "Brazilian Conillon",
+      "port": "ANT",
+      "section": "CONTINENTAL LOTS",
+      "tenderable": true
+     }
+    ],
+    "panel_date": "2026-12-07",
+    "panel_time": "08:00",
+    "report_date": "2026-12-07",
+    "report_time": "17:41",
+    "summary": {
+     "lots_graded_month": 690,
+     "lots_graded_today": 203,
+     "non_tenderable_month": 0,
+     "non_tenderable_today": 0,
+     "tenderable_month": 690,
+     "tenderable_today": 203
+    },
+    "url": "https://www.ice.com/marketdata/publicdocs/liffe/coffee/gradings/gradrc_261207-1.txt"
+   },
+   {
+    "date": "2026-12-10",
+    "entries": [
+     {
+      "allowance_cts_lb": 0.0,
+      "class": 1,
+      "lots": 36,
+      "origin": "Brazilian Conillon",
+      "port": "ANT",
+      "section": "CONTINENTAL LOTS",
+      "tenderable": true
+     },
+     {
+      "allowance_cts_lb": -30.0,
+      "class": 2,
+      "lots": 155,
+      "origin": "Brazilian Conillon",
+      "port": "ANT",
+      "section": "CONTINENTAL LOTS",
+      "tenderable": true
+     },
+     {
+      "allowance_cts_lb": -90.0,
+      "class": 4,
+      "lots": 5,
+      "origin": "Brazilian Conillon",
+      "port": "ANT",
+      "section": "CONTINENTAL LOTS",
+      "tenderable": true
+     }
+    ],
+    "panel_date": "2026-12-10",
+    "panel_time": "08:00",
+    "report_date": "2026-12-10",
+    "report_time": "17:06",
+    "summary": {
+     "lots_graded_month": 886,
+     "lots_graded_today": 196,
+     "non_tenderable_month": 0,
+     "non_tenderable_today": 0,
+     "tenderable_month": 886,
+     "tenderable_today": 196
+    },
+    "url": "https://www.ice.com/marketdata/publicdocs/liffe/coffee/gradings/gradrc_261210-1.txt"
+   },
    {
     "date": "2026-12-11",
     "entries": [
@@ -161,6 +1606,84 @@
   "tenders": []
  },
  "snapshots": [
+  {
+   "by_port_lots": {
+    "AMS": 0,
+    "ANT": 5075,
+    "BAR": 0,
+    "BRE": 0,
+    "FEL": 0,
+    "HAM": 0,
+    "LEH": 0,
+    "LIV": 0,
+    "LON": 1050,
+    "NOR": 0,
+    "ROT": 0,
+    "TRI": 7
+   },
+   "cut_off_date": "2026-12-07",
+   "date": "2026-12-08",
+   "lots_bought_today": 0,
+   "lots_graded_today": 0,
+   "lots_sold_today": 0,
+   "non_tend_lots": 16,
+   "suspended_lots": 19,
+   "tenders_today": 0,
+   "total_bags_60kg_equivalent": 1022000,
+   "total_lots_certified": 6132
+  },
+  {
+   "by_port_lots": {
+    "AMS": 0,
+    "ANT": 5079,
+    "BAR": 0,
+    "BRE": 0,
+    "FEL": 0,
+    "HAM": 0,
+    "LEH": 0,
+    "LIV": 0,
+    "LON": 1050,
+    "NOR": 0,
+    "ROT": 0,
+    "TRI": 7
+   },
+   "cut_off_date": "2026-12-08",
+   "date": "2026-12-09",
+   "lots_bought_today": 0,
+   "lots_graded_today": 0,
+   "lots_sold_today": 0,
+   "non_tend_lots": 16,
+   "suspended_lots": 4,
+   "tenders_today": 0,
+   "total_bags_60kg_equivalent": 1022667,
+   "total_lots_certified": 6136
+  },
+  {
+   "by_port_lots": {
+    "AMS": 0,
+    "ANT": 5079,
+    "BAR": 0,
+    "BRE": 0,
+    "FEL": 0,
+    "HAM": 0,
+    "LEH": 0,
+    "LIV": 0,
+    "LON": 1050,
+    "NOR": 0,
+    "ROT": 0,
+    "TRI": 7
+   },
+   "cut_off_date": "2026-12-09",
+   "date": "2026-12-10",
+   "lots_bought_today": 0,
+   "lots_graded_today": 196,
+   "lots_sold_today": 0,
+   "non_tend_lots": 16,
+   "suspended_lots": 4,
+   "tenders_today": 0,
+   "total_bags_60kg_equivalent": 1022667,
+   "total_lots_certified": 6136
+  },
   {
    "by_port_lots": {
     "AMS": 0,
@@ -238,6 +1761,32 @@
    "tenders_today": 0,
    "total_bags_60kg_equivalent": 1030500,
    "total_lots_certified": 6183
+  },
+  {
+   "by_port_lots": {
+    "AMS": 0,
+    "ANT": 5112,
+    "BAR": 0,
+    "BRE": 0,
+    "FEL": 0,
+    "HAM": 0,
+    "LEH": 0,
+    "LIV": 0,
+    "LON": 1050,
+    "NOR": 0,
+    "ROT": 0,
+    "TRI": 4
+   },
+   "cut_off_date": "2026-12-15",
+   "date": "2026-12-16",
+   "lots_bought_today": 0,
+   "lots_graded_today": 0,
+   "lots_sold_today": 0,
+   "non_tend_lots": 16,
+   "suspended_lots": 4,
+   "tenders_today": 0,
+   "total_bags_60kg_equivalent": 1027667,
+   "total_lots_certified": 6166
   }
  ]
 }

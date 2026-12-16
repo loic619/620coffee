@@ -13,14 +13,24 @@ name: fetch ICE certified stocks
 
 on:
   schedule:
-    # Daily, Tue–Sat 01:05 UTC: by then the prior business day's full report set
-    # has been published for hours. Off the :00 mark, which GitHub's scheduler
-    # contends hardest for.
-    - cron: '5 1 * * 2-6'
-    # Weekly catch-up, Sunday: a wider window that self-heals any day the daily
+    # Daily, Tue–Sat 02:37 UTC. ICE publishes day D's robusta stock report at
+    # about 10:30–11:00 US Eastern, i.e. ~15:30–16:00 UTC (~22:30 UTC+7); the
+    # HHMMSS in its file name is Eastern time. So this fetches day D the next
+    # morning UTC, many hours after publication, and run()'s anchor (the prior
+    # business day before 18:00 UTC) targets exactly that day.
+    #
+    # GitHub schedule timing is BEST-EFFORT. In December 2026 the '5 1' line was
+    # created 7–19 h late (e.g. 15:16, 16:17, 20:13 UTC). :00 and :05 are the
+    # minutes GitHub's scheduler contends hardest for, so both lines sit on
+    # off-peak minutes. A run that is late or never comes is recovered with
+    # workflow_dispatch (input `days` wide enough to reach the missed day); the
+    # committed sweep cursor makes a re-run resume rather than restart.
+    - cron: '37 2 * * 2-6'
+    # Weekly catch-up, Sunday, 30 business days: self-heals any day the daily
     # run missed. Free, and the merge in 619 is idempotent, so re-delivering
-    # days already held costs nothing.
-    - cron: '25 2 * * 0'
+    # days already held costs nothing. The DAYS expressions below compare
+    # against this exact string; tests/test_workflows.py pins that.
+    - cron: '43 3 * * 0'
   workflow_dispatch:
     inputs:
       days:
@@ -86,7 +96,7 @@ jobs:
         env:
           PYTHONUNBUFFERED: "1"
         run: |
-          DAYS="${{ inputs.days || (github.event.schedule == '25 2 * * 0' && '30' || '3') }}"
+          DAYS="${{ inputs.days || (github.event.schedule == '43 3 * * 0' && '30' || '3') }}"
           echo "window = $DAYS business days"
           python3 -u fetch/publish_ice.py --days "$DAYS" --market arabica
 
@@ -104,7 +114,7 @@ jobs:
         env:
           PYTHONUNBUFFERED: "1"
         run: |
-          DAYS="${{ inputs.days || (github.event.schedule == '25 2 * * 0' && '30' || '3') }}"
+          DAYS="${{ inputs.days || (github.event.schedule == '43 3 * * 0' && '30' || '3') }}"
           echo "window = $DAYS business days"
           python3 -u fetch/publish_ice.py --days "$DAYS" --market robusta --budget-min 125
 
@@ -120,6 +130,7 @@ jobs:
           path: |
             fetch/scraper/sources/ice_certified_stocks/ice_run_stats.json
             fetch/scraper/sources/ice_certified_stocks/stock_report_cursor.json
+            fetch/scraper/sources/ice_certified_stocks/stock_report_sweep_cursor.json
           if-no-files-found: warn
           retention-days: 30
 

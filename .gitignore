@@ -18,9 +18,12 @@ venv/
 #
 # These stay uncommitted. They are per-run, not learned:
 #
-#   stock_report_cursor.json  where an interrupted sweep got to, plus the list
-#                             of dates tier 1 has already been spent on. Both
-#                             are meaningful only within a run's own lifetime.
+#   stock_report_cursor.json  orchestrate's single-date resume point plus the
+#                             dates tier 1 has been spent on. Per-run: 620's
+#                             durable, per-date resume points live in
+#                             stock_report_sweep_cursor.json, which IS
+#                             committed (fetch/publish_ice.py hands orchestrate
+#                             the one entry it needs before each sweep).
 #   ice_run_stats.json        per-run request/throttle diagnostics. Uploaded as
 #                             a workflow artifact instead, where it is kept for
 #                             30 days without accreting into git history.

@@ -144,6 +144,44 @@ def test_the_fetch_commits_the_learned_hits_log(fetch_job):
     assert all("scripts/commit_ice_window.sh" in s["run"] for s in commits)
 
 
+def test_the_fetch_schedule_avoids_the_busiest_minutes(fetch_job):
+    """GitHub created the '5 1' runs 7-19 h late in December 2026. :00 and :05
+    are the minutes its scheduler contends hardest for; both lines stay off
+    them, and the daily run stays in the early-UTC-morning slot after ICE's
+    ~15:30 UTC publication of the prior business day."""
+    doc, _ = fetch_job
+    crons = [entry["cron"] for entry in doc["on"]["schedule"]]
+    assert crons == ["37 2 * * 2-6", "43 3 * * 0"]
+    for cron in crons:
+        minute, hour = (int(x) for x in cron.split()[:2])
+        assert minute % 5 != 0, cron
+        assert 2 <= hour <= 3, cron
+    assert "workflow_dispatch" in doc["on"]
+
+
+def test_the_30_day_window_is_keyed_to_the_sunday_cron(fetch_job):
+    """The DAYS expression compares github.event.schedule with a literal. Move
+    the cron without it and the Sunday catch-up silently becomes a 3-day run."""
+    doc, job = fetch_job
+    sunday = doc["on"]["schedule"][1]["cron"]
+    fetches = [s for s in job["steps"] if (s.get("name") or "").startswith("Fetch and publish")]
+    assert len(fetches) == 2
+    for step in fetches:
+        assert f"github.event.schedule == '{sunday}' && '30'" in step["run"]
+
+
+def test_the_fetch_commits_the_sweep_cursor_and_does_not_ignore_it():
+    """A cursor that is not committed is lost with the hosted runner, and every
+    run restarts the sweep at 10:29:50 (2026-12-07 was never walked to the end)."""
+    root = Path(__file__).resolve().parent.parent
+    script = (root / "scripts" / "commit_ice_window.sh").read_text()
+    assert "stock_report_sweep_cursor.json" in script
+    assert "git add \"$CURSOR\"" in script
+    patterns = [line.strip() for line in (root / ".gitignore").read_text().splitlines()
+                if line.strip() and not line.lstrip().startswith("#")]
+    assert not [p for p in patterns if "stock_report_sweep_cursor" in p or p.endswith("*.json")]
+
+
 def test_the_hits_log_is_not_git_ignored():
     """Committing it in the workflow is no use if .gitignore drops it first."""
     root = Path(__file__).resolve().parent.parent

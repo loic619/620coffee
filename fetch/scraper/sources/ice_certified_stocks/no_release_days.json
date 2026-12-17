@@ -6,6 +6,12 @@
       "reason": "UK summer bank holiday — ICE Futures Europe closed, no robusta report published",
       "source": "operator",
       "recorded": "2026-09-04T16:43:45Z"
+    },
+    {
+      "date": "2026-12-07",
+      "reason": "Owner confirms no report dated 2026-12-07; the following report is dated 2026-12-08",
+      "source": "operator",
+      "recorded": "2026-12-17T03:15:07Z"
     }
   ]
 }

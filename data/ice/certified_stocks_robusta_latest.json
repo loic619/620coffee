@@ -1,18 +1,18 @@
 {
- "as_of": "2026-12-16",
+ "as_of": "2026-12-17",
  "daily_fetched": [
-  "2026-12-14",
   "2026-12-15",
-  "2026-12-16"
+  "2026-12-16",
+  "2026-12-17"
  ],
- "generated_at": "2026-12-17T08:53:19+00:00",
+ "generated_at": "2026-12-18T09:07:39+00:00",
  "latest_detail": {
   "stock_report": {
-   "cut_off_date": "2026-12-15",
+   "cut_off_date": "2026-12-16",
    "grand_total": {
     "non_tend": 16,
     "suspended": 4,
-    "with_val_cert": 6166
+    "with_val_cert": 6154
    },
    "ports": [
     {
@@ -20,7 +20,7 @@
      "port_id": "ANT",
      "port_name": "Antwerp",
      "suspended": 4,
-     "with_val_cert": 5112
+     "with_val_cert": 5104
     },
     {
      "non_tend": 0,
@@ -28,13 +28,6 @@
      "port_name": "London",
      "suspended": 0,
      "with_val_cert": 1050
-    },
-    {
-     "non_tend": 0,
-     "port_id": "TRI",
-     "port_name": "Trieste",
-     "suspended": 0,
-     "with_val_cert": 4
     },
     {
      "non_tend": 0,
@@ -98,10 +91,17 @@
      "port_name": "Rotterdam",
      "suspended": 0,
      "with_val_cert": 0
+    },
+    {
+     "non_tend": 0,
+     "port_id": "TRI",
+     "port_name": "Trieste",
+     "suspended": 0,
+     "with_val_cert": 0
     }
    ]
   },
-  "stock_report_url": "https://www.ice.com/marketdata/publicdocs/liffe/coffee/stock_reports/Stock_Report_RC_20261216_103149.csv"
+  "stock_report_url": "https://www.ice.com/marketdata/publicdocs/liffe/coffee/stock_reports/Stock_Report_RC_20261217_103333.csv"
  },
  "monthly": {
   "age_allowance": [],
@@ -124,32 +124,6 @@
   "tenders": []
  },
  "snapshots": [
-  {
-   "by_port_lots": {
-    "AMS": 0,
-    "ANT": 5194,
-    "BAR": 0,
-    "BRE": 0,
-    "FEL": 0,
-    "HAM": 0,
-    "LEH": 0,
-    "LIV": 0,
-    "LON": 1050,
-    "NOR": 0,
-    "ROT": 0,
-    "TRI": 7
-   },
-   "cut_off_date": "2026-12-13",
-   "date": "2026-12-14",
-   "lots_bought_today": 0,
-   "lots_graded_today": 0,
-   "lots_sold_today": 0,
-   "non_tend_lots": 16,
-   "suspended_lots": 4,
-   "tenders_today": 0,
-   "total_bags_60kg_equivalent": 1041833,
-   "total_lots_certified": 6251
-  },
   {
    "by_port_lots": {
     "AMS": 0,
@@ -201,6 +175,32 @@
    "tenders_today": 0,
    "total_bags_60kg_equivalent": 1027667,
    "total_lots_certified": 6166
+  },
+  {
+   "by_port_lots": {
+    "AMS": 0,
+    "ANT": 5104,
+    "BAR": 0,
+    "BRE": 0,
+    "FEL": 0,
+    "HAM": 0,
+    "LEH": 0,
+    "LIV": 0,
+    "LON": 1050,
+    "NOR": 0,
+    "ROT": 0,
+    "TRI": 0
+   },
+   "cut_off_date": "2026-12-16",
+   "date": "2026-12-17",
+   "lots_bought_today": 0,
+   "lots_graded_today": 0,
+   "lots_sold_today": 0,
+   "non_tend_lots": 16,
+   "suspended_lots": 4,
+   "tenders_today": 0,
+   "total_bags_60kg_equivalent": 1025667,
+   "total_lots_certified": 6154
   }
  ]
 }

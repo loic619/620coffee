@@ -327,8 +327,8 @@
   "source_url": "https://www.ice.com/publicdocs/futures_us_reports/coffee/coffee_aging_20261130.xls"
  },
  "ageing_report_url": "https://www.ice.com/publicdocs/futures_us_reports/coffee/coffee_aging_20261130.xls",
- "as_of": "2026-12-17",
- "generated_at": "2026-12-18T08:43:23+00:00",
+ "as_of": "2026-12-18",
+ "generated_at": "2026-12-19T08:29:54+00:00",
  "latest_detail": {
   "age_detail": {
    "ANT": [
@@ -596,12 +596,12 @@
   "grading_today": {
    "failed_detail": {
     "by_group": {
-     "Group 4": 3026
+     "Group 4": 7707
     },
     "by_origin": {
      "Brazil": {
       "by_port": {
-       "ANT": 3026,
+       "ANT": 7707,
        "BAR": 0,
        "HA/BR": 0,
        "HOU": 0,
@@ -611,11 +611,11 @@
        "VA": 0
       },
       "group": "Group 4",
-      "total": 3026
+      "total": 7707
      }
     },
     "by_port": {
-     "ANT": 3026,
+     "ANT": 7707,
      "BAR": 0,
      "HA/BR": 0,
      "HOU": 0,
@@ -624,7 +624,9 @@
      "NY": 0,
      "VA": 0
     },
-    "grand_total": 3026,
+    "duplicate_labels": [],
+    "grand_total": 7707,
+    "issues": [],
     "ports": [
      "ANT",
      "BAR",
@@ -634,18 +636,21 @@
      "NOLA",
      "NY",
      "VA"
-    ]
+    ],
+    "printed_total": 7707,
+    "verified": true
    },
-   "failed_text": "3026 bags failed (matrix)",
-   "failed_today_bags": 3026,
+   "failed_text": "7707 bags failed (matrix)",
+   "failed_today_bags": 7707,
+   "issues": [],
    "passed_detail": {
     "by_group": {
-     "Group 4": 7948
+     "Group 4": 13795
     },
     "by_origin": {
      "Brazil": {
       "by_port": {
-       "ANT": 7948,
+       "ANT": 13795,
        "BAR": 0,
        "HA/BR": 0,
        "HOU": 0,
@@ -655,11 +660,11 @@
        "VA": 0
       },
       "group": "Group 4",
-      "total": 7948
+      "total": 13795
      }
     },
     "by_port": {
-     "ANT": 7948,
+     "ANT": 13795,
      "BAR": 0,
      "HA/BR": 0,
      "HOU": 0,
@@ -668,7 +673,9 @@
      "NY": 0,
      "VA": 0
     },
-    "grand_total": 7948,
+    "duplicate_labels": [],
+    "grand_total": 13795,
+    "issues": [],
     "ports": [
      "ANT",
      "BAR",
@@ -678,19 +685,22 @@
      "NOLA",
      "NY",
      "VA"
-    ]
+    ],
+    "printed_total": 13795,
+    "verified": true
    },
-   "passed_text": "7948 bags passed (matrix)",
-   "passed_today_bags": 7948
+   "passed_text": "13795 bags passed (matrix)",
+   "passed_today_bags": 13795,
+   "verified": true
   },
   "pending_grading": {
    "by_group": {
-    "Group 4": 37046
+    "Group 4": 22986
    },
    "by_origin": {
     "Brazil": {
      "by_port": {
-      "ANT": 35446,
+      "ANT": 21386,
       "BAR": 0,
       "HA/BR": 1600,
       "HOU": 0,
@@ -700,11 +710,11 @@
       "VA": 0
      },
      "group": "Group 4",
-     "total": 37046
+     "total": 22986
     }
    },
    "by_port": {
-    "ANT": 35446,
+    "ANT": 21386,
     "BAR": 0,
     "HA/BR": 1600,
     "HOU": 0,
@@ -713,7 +723,9 @@
     "NY": 0,
     "VA": 0
    },
-   "grand_total": 37046,
+   "duplicate_labels": [],
+   "grand_total": 22986,
+   "issues": [],
    "ports": [
     "ANT",
     "BAR",
@@ -723,26 +735,34 @@
     "NOLA",
     "NY",
     "VA"
-   ]
+   ],
+   "printed_total": 22986,
+   "verified": true
   },
   "rebagging": {
    "by_group": {},
    "by_origin": {},
    "by_port": {},
-   "grand_total": 0,
-   "ports": []
+   "duplicate_labels": [],
+   "grand_total": null,
+   "issues": [
+    "'Flagged for Rebagging' (row 77): no header row with 'Total' found"
+   ],
+   "ports": [],
+   "printed_total": null,
+   "verified": false
   },
-  "report_date": "2026-12-17",
+  "report_date": "2026-12-18",
   "total_certified": {
    "by_group": {
-    "Group 0": 72733,
+    "Group 0": 72533,
     "Group 2": 11760,
-    "Group 4": 369453
+    "Group 4": 383118
    },
    "by_origin": {
     "Brazil": {
      "by_port": {
-      "ANT": 369453,
+      "ANT": 383118,
       "BAR": 0,
       "HA/BR": 0,
       "HOU": 0,
@@ -752,7 +772,7 @@
       "VA": 0
      },
      "group": "Group 4",
-     "total": 369453
+     "total": 383118
     },
     "Burundi": {
      "by_port": {
@@ -787,14 +807,14 @@
       "ANT": 125,
       "BAR": 0,
       "HA/BR": 0,
-      "HOU": 25082,
+      "HOU": 25059,
       "MIAMI": 897,
       "NOLA": 1150,
       "NY": 0,
       "VA": 0
      },
      "group": "Group 0",
-     "total": 27254
+     "total": 27231
     },
     "India": {
      "by_port": {
@@ -868,7 +888,7 @@
     },
     "Peru": {
      "by_port": {
-      "ANT": 10226,
+      "ANT": 10049,
       "BAR": 0,
       "HA/BR": 248,
       "HOU": 0,
@@ -878,7 +898,7 @@
       "VA": 0
      },
      "group": "Group 0",
-     "total": 11974
+     "total": 11797
     },
     "Rwanda": {
      "by_port": {
@@ -938,16 +958,18 @@
     }
    },
    "by_port": {
-    "ANT": 414991,
+    "ANT": 428479,
     "BAR": 0,
     "HA/BR": 5874,
-    "HOU": 25357,
+    "HOU": 25334,
     "MIAMI": 5932,
     "NOLA": 1542,
     "NY": 250,
     "VA": 0
    },
-   "grand_total": 453946,
+   "duplicate_labels": [],
+   "grand_total": 467411,
+   "issues": [],
    "ports": [
     "ANT",
     "BAR",
@@ -957,23 +979,25 @@
     "NOLA",
     "NY",
     "VA"
-   ]
+   ],
+   "printed_total": 467411,
+   "verified": true
   },
   "transition": {
    "by_group": {
-    "Group 0": 42737,
+    "Group 0": 42560,
     "Group 2": 6502,
-    "Group 4": 369453
+    "Group 4": 383118
    },
    "by_origin": {
     "Brazil": {
      "by_port": {
-      "ANT": 369453,
+      "ANT": 383118,
       "BAR": 0,
       "HA/BR": 0
      },
      "group": "Group 4",
-     "total": 369453
+     "total": 383118
     },
     "Burundi": {
      "by_port": {
@@ -1031,12 +1055,12 @@
     },
     "Peru": {
      "by_port": {
-      "ANT": 10226,
+      "ANT": 10049,
       "BAR": 0,
       "HA/BR": 248
      },
      "group": "Group 0",
-     "total": 10474
+     "total": 10297
     },
     "Rwanda": {
      "by_port": {
@@ -1076,484 +1100,23 @@
     }
    },
    "by_port": {
-    "ANT": 413393,
+    "ANT": 426881,
     "BAR": 0,
     "HA/BR": 5299
    },
-   "grand_total": 418692,
+   "duplicate_labels": [],
+   "grand_total": 432180,
+   "issues": [],
    "ports": [
     "ANT",
     "BAR",
     "HA/BR"
-   ]
+   ],
+   "printed_total": 432180,
+   "verified": true
   }
  },
  "snapshots": [
-  {
-   "by_group": {
-    "Group 0": 73680,
-    "Group 1": 25,
-    "Group 2": 12005,
-    "Group 4": 355509
-   },
-   "by_port": {
-    "ANT": 402264,
-    "BAR": 0,
-    "HA/BR": 5874,
-    "HOU": 25357,
-    "MIAMI": 5932,
-    "NOLA": 1542,
-    "NY": 250,
-    "VA": 0
-   },
-   "date": "2026-12-15",
-   "failed_by_origin": {
-    "Brazil": {
-     "by_port": {
-      "ANT": 7191,
-      "BAR": 0,
-      "HA/BR": 0,
-      "HOU": 0,
-      "MIAMI": 0,
-      "NOLA": 0,
-      "NY": 0,
-      "VA": 0
-     },
-     "group": "Group 4",
-     "total": 7191
-    }
-   },
-   "failed_today_bags": 7191,
-   "passed_by_origin": {
-    "Brazil": {
-     "by_port": {
-      "ANT": 14382,
-      "BAR": 0,
-      "HA/BR": 0,
-      "HOU": 0,
-      "MIAMI": 0,
-      "NOLA": 0,
-      "NY": 0,
-      "VA": 0
-     },
-     "group": "Group 4",
-     "total": 14382
-    }
-   },
-   "passed_today_bags": 14382,
-   "pending_grading_bags": 86861,
-   "rebagging_bags": 0,
-   "report_date": "2026-12-15",
-   "sections": {
-    "pending_grading": {
-     "by_group": {
-      "Group 4": 86861
-     },
-     "by_origin": {
-      "Brazil": {
-       "by_port": {
-        "ANT": 85261,
-        "BAR": 0,
-        "HA/BR": 1600,
-        "HOU": 0,
-        "MIAMI": 0,
-        "NOLA": 0,
-        "NY": 0,
-        "VA": 0
-       },
-       "group": "Group 4",
-       "total": 86861
-      }
-     },
-     "by_port": {
-      "ANT": 85261,
-      "BAR": 0,
-      "HA/BR": 1600,
-      "HOU": 0,
-      "MIAMI": 0,
-      "NOLA": 0,
-      "NY": 0,
-      "VA": 0
-     },
-     "grand_total": 86861
-    },
-    "total_certified": {
-     "by_group": {
-      "Group 0": 73680,
-      "Group 1": 25,
-      "Group 2": 12005,
-      "Group 4": 355509
-     },
-     "by_origin": {
-      "Brazil": {
-       "by_port": {
-        "ANT": 355509,
-        "BAR": 0,
-        "HA/BR": 0,
-        "HOU": 0,
-        "MIAMI": 0,
-        "NOLA": 0,
-        "NY": 0,
-        "VA": 0
-       },
-       "group": "Group 4",
-       "total": 355509
-      },
-      "Burundi": {
-       "by_port": {
-        "ANT": 640,
-        "BAR": 0,
-        "HA/BR": 0,
-        "HOU": 0,
-        "MIAMI": 0,
-        "NOLA": 0,
-        "NY": 0,
-        "VA": 0
-       },
-       "group": "Group 2",
-       "total": 640
-      },
-      "Colombia": {
-       "by_port": {
-        "ANT": 25,
-        "BAR": 0,
-        "HA/BR": 0,
-        "HOU": 0,
-        "MIAMI": 0,
-        "NOLA": 0,
-        "NY": 0,
-        "VA": 0
-       },
-       "group": "Group 1",
-       "total": 25
-      },
-      "Guatemala": {
-       "by_port": {
-        "ANT": 0,
-        "BAR": 0,
-        "HA/BR": 0,
-        "HOU": 275,
-        "MIAMI": 0,
-        "NOLA": 0,
-        "NY": 0,
-        "VA": 0
-       },
-       "group": "Group 0",
-       "total": 275
-      },
-      "Honduras": {
-       "by_port": {
-        "ANT": 750,
-        "BAR": 0,
-        "HA/BR": 0,
-        "HOU": 25082,
-        "MIAMI": 897,
-        "NOLA": 1150,
-        "NY": 0,
-        "VA": 0
-       },
-       "group": "Group 0",
-       "total": 27879
-      },
-      "India": {
-       "by_port": {
-        "ANT": 1939,
-        "BAR": 0,
-        "HA/BR": 284,
-        "HOU": 0,
-        "MIAMI": 285,
-        "NOLA": 0,
-        "NY": 0,
-        "VA": 0
-       },
-       "group": "Group 2",
-       "total": 2508
-      },
-      "Kenya": {
-       "by_port": {
-        "ANT": 955,
-        "BAR": 0,
-        "HA/BR": 1149,
-        "HOU": 0,
-        "MIAMI": 0,
-        "NOLA": 0,
-        "NY": 0,
-        "VA": 0
-       },
-       "group": "Group 0",
-       "total": 2104
-      },
-      "Mexico": {
-       "by_port": {
-        "ANT": 795,
-        "BAR": 0,
-        "HA/BR": 0,
-        "HOU": 0,
-        "MIAMI": 0,
-        "NOLA": 392,
-        "NY": 0,
-        "VA": 0
-       },
-       "group": "Group 0",
-       "total": 1187
-      },
-      "Nicaragua": {
-       "by_port": {
-        "ANT": 707,
-        "BAR": 0,
-        "HA/BR": 0,
-        "HOU": 0,
-        "MIAMI": 0,
-        "NOLA": 0,
-        "NY": 0,
-        "VA": 0
-       },
-       "group": "Group 0",
-       "total": 707
-      },
-      "Papua New Guinea": {
-       "by_port": {
-        "ANT": 1353,
-        "BAR": 0,
-        "HA/BR": 288,
-        "HOU": 0,
-        "MIAMI": 0,
-        "NOLA": 0,
-        "NY": 0,
-        "VA": 0
-       },
-       "group": "Group 0",
-       "total": 1641
-      },
-      "Peru": {
-       "by_port": {
-        "ANT": 10226,
-        "BAR": 0,
-        "HA/BR": 248,
-        "HOU": 0,
-        "MIAMI": 1500,
-        "NOLA": 0,
-        "NY": 0,
-        "VA": 0
-       },
-       "group": "Group 0",
-       "total": 11974
-      },
-      "Rwanda": {
-       "by_port": {
-        "ANT": 2607,
-        "BAR": 0,
-        "HA/BR": 0,
-        "HOU": 0,
-        "MIAMI": 0,
-        "NOLA": 0,
-        "NY": 0,
-        "VA": 0
-       },
-       "group": "Group 2",
-       "total": 2607
-      },
-      "Tanzania": {
-       "by_port": {
-        "ANT": 2280,
-        "BAR": 0,
-        "HA/BR": 1155,
-        "HOU": 0,
-        "MIAMI": 0,
-        "NOLA": 0,
-        "NY": 0,
-        "VA": 0
-       },
-       "group": "Group 0",
-       "total": 3435
-      },
-      "Uganda": {
-       "by_port": {
-        "ANT": 24478,
-        "BAR": 0,
-        "HA/BR": 0,
-        "HOU": 0,
-        "MIAMI": 0,
-        "NOLA": 0,
-        "NY": 0,
-        "VA": 0
-       },
-       "group": "Group 0",
-       "total": 24478
-      },
-      "Venezuela": {
-       "by_port": {
-        "ANT": 0,
-        "BAR": 0,
-        "HA/BR": 2750,
-        "HOU": 0,
-        "MIAMI": 3250,
-        "NOLA": 0,
-        "NY": 250,
-        "VA": 0
-       },
-       "group": "Group 2",
-       "total": 6250
-      }
-     },
-     "by_port": {
-      "ANT": 402264,
-      "BAR": 0,
-      "HA/BR": 5874,
-      "HOU": 25357,
-      "MIAMI": 5932,
-      "NOLA": 1542,
-      "NY": 250,
-      "VA": 0
-     },
-     "grand_total": 441219
-    },
-    "transition": {
-     "by_group": {
-      "Group 0": 43559,
-      "Group 1": 25,
-      "Group 2": 6747,
-      "Group 4": 355509
-     },
-     "by_origin": {
-      "Brazil": {
-       "by_port": {
-        "ANT": 355509,
-        "BAR": 0,
-        "HA/BR": 0
-       },
-       "group": "Group 4",
-       "total": 355509
-      },
-      "Burundi": {
-       "by_port": {
-        "ANT": 640,
-        "BAR": 0,
-        "HA/BR": 0
-       },
-       "group": "Group 2",
-       "total": 640
-      },
-      "Colombia": {
-       "by_port": {
-        "ANT": 25,
-        "BAR": 0,
-        "HA/BR": 0
-       },
-       "group": "Group 1",
-       "total": 25
-      },
-      "Honduras": {
-       "by_port": {
-        "ANT": 500,
-        "BAR": 0,
-        "HA/BR": 0
-       },
-       "group": "Group 0",
-       "total": 500
-      },
-      "India": {
-       "by_port": {
-        "ANT": 1939,
-        "BAR": 0,
-        "HA/BR": 284
-       },
-       "group": "Group 2",
-       "total": 2223
-      },
-      "Kenya": {
-       "by_port": {
-        "ANT": 955,
-        "BAR": 0,
-        "HA/BR": 1149
-       },
-       "group": "Group 0",
-       "total": 2104
-      },
-      "Mexico": {
-       "by_port": {
-        "ANT": 795,
-        "BAR": 0,
-        "HA/BR": 0
-       },
-       "group": "Group 0",
-       "total": 795
-      },
-      "Nicaragua": {
-       "by_port": {
-        "ANT": 707,
-        "BAR": 0,
-        "HA/BR": 0
-       },
-       "group": "Group 0",
-       "total": 707
-      },
-      "Papua New Guinea": {
-       "by_port": {
-        "ANT": 1353,
-        "BAR": 0,
-        "HA/BR": 288
-       },
-       "group": "Group 0",
-       "total": 1641
-      },
-      "Peru": {
-       "by_port": {
-        "ANT": 10226,
-        "BAR": 0,
-        "HA/BR": 248
-       },
-       "group": "Group 0",
-       "total": 10474
-      },
-      "Rwanda": {
-       "by_port": {
-        "ANT": 1134,
-        "BAR": 0,
-        "HA/BR": 0
-       },
-       "group": "Group 2",
-       "total": 1134
-      },
-      "Tanzania": {
-       "by_port": {
-        "ANT": 2280,
-        "BAR": 0,
-        "HA/BR": 580
-       },
-       "group": "Group 0",
-       "total": 2860
-      },
-      "Uganda": {
-       "by_port": {
-        "ANT": 24478,
-        "BAR": 0,
-        "HA/BR": 0
-       },
-       "group": "Group 0",
-       "total": 24478
-      },
-      "Venezuela": {
-       "by_port": {
-        "ANT": 0,
-        "BAR": 0,
-        "HA/BR": 2750
-       },
-       "group": "Group 2",
-       "total": 2750
-      }
-     },
-     "by_port": {
-      "ANT": 400541,
-      "BAR": 0,
-      "HA/BR": 5299
-     },
-     "grand_total": 405840
-    }
-   },
-   "total_bags": 441219,
-   "transition_bags": 405840
-  },
   {
    "by_group": {
     "Group 0": 72733,
@@ -1606,7 +1169,7 @@
    },
    "passed_today_bags": 12565,
    "pending_grading_bags": 71281,
-   "rebagging_bags": 0,
+   "rebagging_bags": null,
    "report_date": "2026-12-16",
    "sections": {
     "pending_grading": {
@@ -2036,7 +1599,7 @@
    },
    "passed_today_bags": 7948,
    "pending_grading_bags": 37046,
-   "rebagging_bags": 0,
+   "rebagging_bags": null,
    "report_date": "2026-12-17",
    "sections": {
     "pending_grading": {
@@ -2413,7 +1976,437 @@
    },
    "total_bags": 453946,
    "transition_bags": 418692
+  },
+  {
+   "by_group": {
+    "Group 0": 72533,
+    "Group 2": 11760,
+    "Group 4": 383118
+   },
+   "by_port": {
+    "ANT": 428479,
+    "BAR": 0,
+    "HA/BR": 5874,
+    "HOU": 25334,
+    "MIAMI": 5932,
+    "NOLA": 1542,
+    "NY": 250,
+    "VA": 0
+   },
+   "date": "2026-12-18",
+   "failed_by_origin": {
+    "Brazil": {
+     "by_port": {
+      "ANT": 7707,
+      "BAR": 0,
+      "HA/BR": 0,
+      "HOU": 0,
+      "MIAMI": 0,
+      "NOLA": 0,
+      "NY": 0,
+      "VA": 0
+     },
+     "group": "Group 4",
+     "total": 7707
+    }
+   },
+   "failed_today_bags": 7707,
+   "passed_by_origin": {
+    "Brazil": {
+     "by_port": {
+      "ANT": 13795,
+      "BAR": 0,
+      "HA/BR": 0,
+      "HOU": 0,
+      "MIAMI": 0,
+      "NOLA": 0,
+      "NY": 0,
+      "VA": 0
+     },
+     "group": "Group 4",
+     "total": 13795
+    }
+   },
+   "passed_today_bags": 13795,
+   "pending_grading_bags": 22986,
+   "rebagging_bags": null,
+   "report_date": "2026-12-18",
+   "sections": {
+    "pending_grading": {
+     "by_group": {
+      "Group 4": 22986
+     },
+     "by_origin": {
+      "Brazil": {
+       "by_port": {
+        "ANT": 21386,
+        "BAR": 0,
+        "HA/BR": 1600,
+        "HOU": 0,
+        "MIAMI": 0,
+        "NOLA": 0,
+        "NY": 0,
+        "VA": 0
+       },
+       "group": "Group 4",
+       "total": 22986
+      }
+     },
+     "by_port": {
+      "ANT": 21386,
+      "BAR": 0,
+      "HA/BR": 1600,
+      "HOU": 0,
+      "MIAMI": 0,
+      "NOLA": 0,
+      "NY": 0,
+      "VA": 0
+     },
+     "grand_total": 22986
+    },
+    "total_certified": {
+     "by_group": {
+      "Group 0": 72533,
+      "Group 2": 11760,
+      "Group 4": 383118
+     },
+     "by_origin": {
+      "Brazil": {
+       "by_port": {
+        "ANT": 383118,
+        "BAR": 0,
+        "HA/BR": 0,
+        "HOU": 0,
+        "MIAMI": 0,
+        "NOLA": 0,
+        "NY": 0,
+        "VA": 0
+       },
+       "group": "Group 4",
+       "total": 383118
+      },
+      "Burundi": {
+       "by_port": {
+        "ANT": 640,
+        "BAR": 0,
+        "HA/BR": 0,
+        "HOU": 0,
+        "MIAMI": 0,
+        "NOLA": 0,
+        "NY": 0,
+        "VA": 0
+       },
+       "group": "Group 2",
+       "total": 640
+      },
+      "Guatemala": {
+       "by_port": {
+        "ANT": 0,
+        "BAR": 0,
+        "HA/BR": 0,
+        "HOU": 275,
+        "MIAMI": 0,
+        "NOLA": 0,
+        "NY": 0,
+        "VA": 0
+       },
+       "group": "Group 0",
+       "total": 275
+      },
+      "Honduras": {
+       "by_port": {
+        "ANT": 125,
+        "BAR": 0,
+        "HA/BR": 0,
+        "HOU": 25059,
+        "MIAMI": 897,
+        "NOLA": 1150,
+        "NY": 0,
+        "VA": 0
+       },
+       "group": "Group 0",
+       "total": 27231
+      },
+      "India": {
+       "by_port": {
+        "ANT": 1694,
+        "BAR": 0,
+        "HA/BR": 284,
+        "HOU": 0,
+        "MIAMI": 285,
+        "NOLA": 0,
+        "NY": 0,
+        "VA": 0
+       },
+       "group": "Group 2",
+       "total": 2263
+      },
+      "Kenya": {
+       "by_port": {
+        "ANT": 955,
+        "BAR": 0,
+        "HA/BR": 1149,
+        "HOU": 0,
+        "MIAMI": 0,
+        "NOLA": 0,
+        "NY": 0,
+        "VA": 0
+       },
+       "group": "Group 0",
+       "total": 2104
+      },
+      "Mexico": {
+       "by_port": {
+        "ANT": 750,
+        "BAR": 0,
+        "HA/BR": 0,
+        "HOU": 0,
+        "MIAMI": 0,
+        "NOLA": 392,
+        "NY": 0,
+        "VA": 0
+       },
+       "group": "Group 0",
+       "total": 1142
+      },
+      "Nicaragua": {
+       "by_port": {
+        "ANT": 707,
+        "BAR": 0,
+        "HA/BR": 0,
+        "HOU": 0,
+        "MIAMI": 0,
+        "NOLA": 0,
+        "NY": 0,
+        "VA": 0
+       },
+       "group": "Group 0",
+       "total": 707
+      },
+      "Papua New Guinea": {
+       "by_port": {
+        "ANT": 1148,
+        "BAR": 0,
+        "HA/BR": 288,
+        "HOU": 0,
+        "MIAMI": 0,
+        "NOLA": 0,
+        "NY": 0,
+        "VA": 0
+       },
+       "group": "Group 0",
+       "total": 1436
+      },
+      "Peru": {
+       "by_port": {
+        "ANT": 10049,
+        "BAR": 0,
+        "HA/BR": 248,
+        "HOU": 0,
+        "MIAMI": 1500,
+        "NOLA": 0,
+        "NY": 0,
+        "VA": 0
+       },
+       "group": "Group 0",
+       "total": 11797
+      },
+      "Rwanda": {
+       "by_port": {
+        "ANT": 2607,
+        "BAR": 0,
+        "HA/BR": 0,
+        "HOU": 0,
+        "MIAMI": 0,
+        "NOLA": 0,
+        "NY": 0,
+        "VA": 0
+       },
+       "group": "Group 2",
+       "total": 2607
+      },
+      "Tanzania": {
+       "by_port": {
+        "ANT": 2280,
+        "BAR": 0,
+        "HA/BR": 1155,
+        "HOU": 0,
+        "MIAMI": 0,
+        "NOLA": 0,
+        "NY": 0,
+        "VA": 0
+       },
+       "group": "Group 0",
+       "total": 3435
+      },
+      "Uganda": {
+       "by_port": {
+        "ANT": 24406,
+        "BAR": 0,
+        "HA/BR": 0,
+        "HOU": 0,
+        "MIAMI": 0,
+        "NOLA": 0,
+        "NY": 0,
+        "VA": 0
+       },
+       "group": "Group 0",
+       "total": 24406
+      },
+      "Venezuela": {
+       "by_port": {
+        "ANT": 0,
+        "BAR": 0,
+        "HA/BR": 2750,
+        "HOU": 0,
+        "MIAMI": 3250,
+        "NOLA": 0,
+        "NY": 250,
+        "VA": 0
+       },
+       "group": "Group 2",
+       "total": 6250
+      }
+     },
+     "by_port": {
+      "ANT": 428479,
+      "BAR": 0,
+      "HA/BR": 5874,
+      "HOU": 25334,
+      "MIAMI": 5932,
+      "NOLA": 1542,
+      "NY": 250,
+      "VA": 0
+     },
+     "grand_total": 467411
+    },
+    "transition": {
+     "by_group": {
+      "Group 0": 42560,
+      "Group 2": 6502,
+      "Group 4": 383118
+     },
+     "by_origin": {
+      "Brazil": {
+       "by_port": {
+        "ANT": 383118,
+        "BAR": 0,
+        "HA/BR": 0
+       },
+       "group": "Group 4",
+       "total": 383118
+      },
+      "Burundi": {
+       "by_port": {
+        "ANT": 640,
+        "BAR": 0,
+        "HA/BR": 0
+       },
+       "group": "Group 2",
+       "total": 640
+      },
+      "India": {
+       "by_port": {
+        "ANT": 1694,
+        "BAR": 0,
+        "HA/BR": 284
+       },
+       "group": "Group 2",
+       "total": 1978
+      },
+      "Kenya": {
+       "by_port": {
+        "ANT": 955,
+        "BAR": 0,
+        "HA/BR": 1149
+       },
+       "group": "Group 0",
+       "total": 2104
+      },
+      "Mexico": {
+       "by_port": {
+        "ANT": 750,
+        "BAR": 0,
+        "HA/BR": 0
+       },
+       "group": "Group 0",
+       "total": 750
+      },
+      "Nicaragua": {
+       "by_port": {
+        "ANT": 707,
+        "BAR": 0,
+        "HA/BR": 0
+       },
+       "group": "Group 0",
+       "total": 707
+      },
+      "Papua New Guinea": {
+       "by_port": {
+        "ANT": 1148,
+        "BAR": 0,
+        "HA/BR": 288
+       },
+       "group": "Group 0",
+       "total": 1436
+      },
+      "Peru": {
+       "by_port": {
+        "ANT": 10049,
+        "BAR": 0,
+        "HA/BR": 248
+       },
+       "group": "Group 0",
+       "total": 10297
+      },
+      "Rwanda": {
+       "by_port": {
+        "ANT": 1134,
+        "BAR": 0,
+        "HA/BR": 0
+       },
+       "group": "Group 2",
+       "total": 1134
+      },
+      "Tanzania": {
+       "by_port": {
+        "ANT": 2280,
+        "BAR": 0,
+        "HA/BR": 580
+       },
+       "group": "Group 0",
+       "total": 2860
+      },
+      "Uganda": {
+       "by_port": {
+        "ANT": 24406,
+        "BAR": 0,
+        "HA/BR": 0
+       },
+       "group": "Group 0",
+       "total": 24406
+      },
+      "Venezuela": {
+       "by_port": {
+        "ANT": 0,
+        "BAR": 0,
+        "HA/BR": 2750
+       },
+       "group": "Group 2",
+       "total": 2750
+      }
+     },
+     "by_port": {
+      "ANT": 426881,
+      "BAR": 0,
+      "HA/BR": 5299
+     },
+     "grand_total": 432180
+    }
+   },
+   "total_bags": 467411,
+   "transition_bags": 432180
   }
  ],
- "source_url": "https://www.ice.com/publicdocs/futures_us_reports/coffee/coffee_cert_stock_20261217.xls"
+ "source_url": "https://www.ice.com/publicdocs/futures_us_reports/coffee/coffee_cert_stock_20261218.xls"
 }

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import sys
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -274,12 +275,20 @@ def test_a_cursor_for_another_date_skips_nothing(ice):
 
 
 def test_the_committed_seed_is_well_formed_and_honoured():
-    """The shipped file: 12-07 resumes after 10:56:55, as run 48053258040's
-    log measured (stopped before 105656, 0 x 429, 0 x 403)."""
+    """The shipped file is live state: the fetch workflow commits it back
+    after every run (8061843 moved 12-07 from the seed's 105655, measured by
+    run 48053258040, to 105959). So this holds its shape and that every entry
+    is honoured as written, not one value a later run is meant to replace."""
     path = (ROOT / "fetch" / "scraper" / "sources" / "ice_certified_stocks"
             / publish_ice.SWEEP_CURSOR_NAME)
     sweeps = json.loads(path.read_text())["sweeps"]
-    assert publish_ice.resume_point(orchestrate, sweeps, D("2026-12-07")) == "105655"
+    assert isinstance(sweeps, dict)
+    for day, entry in sweeps.items():
+        assert set(entry) == {"at", "last_tried"}, day
+        assert re.fullmatch(r"\d{6}", entry["last_tried"]), day
+        datetime.fromisoformat(entry["at"])
+        assert publish_ice.resume_point(
+            orchestrate, sweeps, D(day)) == entry["last_tried"], day
 
 
 # ── the commit gate: records past the window end are held back ──────────────

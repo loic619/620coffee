@@ -49,6 +49,7 @@ from .arabica_ageing_history import (
 from .cohort_outflow import (
     build_cohort_dna,
     build_current_by_origin,
+    build_current_by_origin_method,
     build_implied_outflow,
     build_port_alltime_dna,
 )
@@ -583,8 +584,9 @@ def _telegram(text: str, *, tag: str) -> None:
     """Send one line to the Ops topic, or say in the log why it could not.
 
     Late releases and source blocks are pipeline health, so: Ops. Routed
-    through the checked sender (2026-11-09, topic routing) — this diverges
-    from 620's copy of this function, which still posts to its own chat."""
+    through the checked sender (2026-11-09, topic routing). 620's copy is the
+    same code and sends the same way, to whichever chat its own environment
+    configures."""
     if not os.environ.get("TELEGRAM_BOT_TOKEN"):
         print(f"[{tag}] telegram not configured — not sending")
         return
@@ -1316,8 +1318,14 @@ def _arabica_snapshot(d: date, parsed: dict) -> dict:
     # Keep full per-section hierarchy on each snapshot so the period-view drill-
     # down (port → group → origin) can read history, not just latest_detail.
     sections: dict[str, dict] = {}
+    parse_issues: list[str] = []
     for key in ("total_certified", "transition", "pending_grading", "rebagging"):
         s = parsed.get(key) or {}
+        if s.get("verified") is False:
+            # Unverified matrix: its total is None in the scalars below and
+            # its partial drill-down is kept out of `sections`.
+            parse_issues.extend(s.get("issues") or [])
+            continue
         if s.get("grand_total") or s.get("by_origin"):
             sections[key] = {
                 "grand_total": s.get("grand_total", 0),
@@ -1325,16 +1333,27 @@ def _arabica_snapshot(d: date, parsed: dict) -> dict:
                 "by_group":    s.get("by_group", {}),
                 "by_origin":   s.get("by_origin", {}),
             }
+
+    def _section_total(key: str, absent: int | None) -> int | None:
+        s = parsed.get(key)
+        if not s:
+            return absent                   # section not in the report at all
+        if s.get("verified") is False:
+            return None                     # present but unreadable: unknown
+        return s.get("grand_total", 0)
+
     tc = sections.get("total_certified", {})
     gt = parsed.get("grading_today") or {}
     snap = {
         "date":                 d.isoformat(),
         "report_date":          parsed.get("report_date"),
-        # Headline scalars (kept flat for cheap reads):
-        "total_bags":           tc.get("grand_total", 0),
-        "transition_bags":      sections.get("transition", {}).get("grand_total", 0),
-        "pending_grading_bags": sections.get("pending_grading", {}).get("grand_total", 0),
-        "rebagging_bags":       sections.get("rebagging", {}).get("grand_total", 0),
+        # Headline scalars (kept flat for cheap reads). total_bags is None when
+        # the TOTAL BAGS CERTIFIED matrix is missing or unverified — callers
+        # drop such a day rather than publish a 0 (see _arabica_day_unusable).
+        "total_bags":           _section_total("total_certified", None),
+        "transition_bags":      _section_total("transition", 0),
+        "pending_grading_bags": _section_total("pending_grading", 0),
+        "rebagging_bags":       _section_total("rebagging", 0),
         # Absent is NOT zero: a report with no grading section, or one whose
         # wording the parser did not recognise, stores None. A real ICE zero
         # ("No Bags Passed Today") is 0 and carries its source line below.
@@ -1361,7 +1380,67 @@ def _arabica_snapshot(d: date, parsed: dict) -> dict:
         snap["passed_by_origin"] = passed_detail["by_origin"]
     if failed_detail and failed_detail.get("by_origin"):
         snap["failed_by_origin"] = failed_detail["by_origin"]
+    # Unverified grading (unparsed matrix, garbage cell, printed-total
+    # mismatch, unknown wording): the counts above are already None; flag the
+    # day so history says why. Omitted on clean days to keep the stream lean.
+    if gt and gt.get("verified") is False:
+        snap["grading_unverified"] = True
+        parse_issues.extend(gt.get("issues") or [])
+        for count, detail in (("passed_today_bags", "passed_by_origin"),
+                              ("failed_today_bags", "failed_by_origin")):
+            if snap[count] is None:
+                snap.pop(detail, None)      # partial matrix: not a breakdown of anything
+    if parse_issues:
+        snap["parse_issues"] = parse_issues
     return snap
+
+
+def _arabica_day_unusable(snap: dict) -> str | None:
+    """Reason to drop a day's snapshot, or None. A day whose headline certified
+    total could not be read is not published at all: a missing row is shown as
+    a gap, whereas a 0 or null total would draw a collapse in every chart."""
+    if snap.get("total_bags") is None:
+        why = "; ".join(snap.get("parse_issues") or []) or "TOTAL BAGS CERTIFIED missing"
+        return f"{snap.get('date')}: total certified unreadable ({why})"
+    return None
+
+
+# Counts that may come back None from a re-parse, with the fields that travel
+# with each. On a re-fetch of a day already in history, a None never displaces
+# a known value: the stored value and its companions are kept.
+_ARABICA_CARRY: dict[str, tuple[str | None, tuple[str, ...]]] = {
+    "passed_today_bags":    (None, ("passed_text", "passed_by_origin")),
+    "failed_today_bags":    (None, ("failed_text", "failed_by_origin")),
+    "total_bags":           ("total_certified", ("by_port", "by_group")),
+    "transition_bags":      ("transition", ()),
+    "pending_grading_bags": ("pending_grading", ()),
+    "rebagging_bags":       ("rebagging", ()),
+}
+
+
+def _carry_forward_known(new_s: dict, old_s: dict) -> dict:
+    carried: list[str] = []
+    for key, (section, companions) in _ARABICA_CARRY.items():
+        if new_s.get(key) is not None or old_s.get(key) is None:
+            continue
+        new_s[key] = old_s[key]
+        for c in companions:
+            if c in old_s:
+                new_s[c] = old_s[c]
+            else:
+                new_s.pop(c, None)
+        old_sec = (old_s.get("sections") or {}).get(section) if section else None
+        if old_sec is not None:
+            new_s.setdefault("sections", {})[section] = old_sec
+        carried.append(key)
+    if carried:
+        new_s["carried_forward"] = carried
+        print(f"[merge] arabica {new_s.get('date')}: re-parse unknown for "
+              f"{', '.join(carried)} — kept the stored values")
+        if (new_s.get("passed_today_bags") is not None
+                and new_s.get("failed_today_bags") is not None):
+            new_s.pop("grading_unverified", None)
+    return new_s
 
 
 def _robusta_snapshot(d: date, stock: dict | None, gradings_today: list[dict],
@@ -1408,7 +1487,10 @@ def _load_existing_json(path: Path) -> dict | None:
 def _merge_arabica(new: dict, old: dict) -> dict:
     by_date = {s["date"]: s for s in (old.get("snapshots") or [])}
     for s in new.get("snapshots") or []:
-        by_date[s["date"]] = s                          # new overrides
+        if _arabica_day_unusable(s):
+            continue                                    # never displaces a stored day
+        old_s = by_date.get(s["date"])
+        by_date[s["date"]] = _carry_forward_known(s, old_s) if old_s else s   # new overrides
     new["snapshots"] = sorted(by_date.values(), key=lambda s: s["date"])
     if not new.get("latest_detail") and old.get("latest_detail"):
         new["latest_detail"] = old["latest_detail"]
@@ -1492,19 +1574,36 @@ def recompute_robusta_cohort_outflow(data: dict) -> dict:
     cohort_dna = build_cohort_dna(gpmo)
     port_alltime_dna = build_port_alltime_dna(data.get("port_origin_history") or {})
 
-    computed = build_implied_outflow(age_reports, cohort_dna, port_alltime_dna, gpmo)
+    try:
+        computed = build_implied_outflow(age_reports, cohort_dna, port_alltime_dna, gpmo)
+        monthly.pop("implied_outflow_blocked", None)
+    except ValueError as exc:
+        # Register #401: contradictory ageing reports (two in one month) stop
+        # the outflow from being extended, in the payload and the log, rather
+        # than failing the certified-stock merge or pairing them silently.
+        computed = []
+        monthly["implied_outflow_blocked"] = str(exc)
+        print(f"  ✗ cohort outflow NOT extended: {exc}")
     existing = {e["month_end"]: e for e in (monthly.get("implied_outflow") or [])}
     added = 0
     for e in computed:
         if e["month_end"] not in existing:
             existing[e["month_end"]] = e
             added += 1
+            if e.get("months_elapsed", 1) != 1:
+                print(f"  ⚠ implied_outflow {e['month_end']} spans {e['months_elapsed']} months "
+                      f"(previous ageing report {e['prev_month_end']}) — not a monthly figure")
     monthly["implied_outflow"] = sorted(existing.values(), key=lambda e: e["month_end"])
 
     latest = max(age_reports, key=lambda r: r["month_end"])
     cbo = build_current_by_origin(latest, cohort_dna, port_alltime_dna, gpmo)
     if cbo:
         monthly["current_by_origin"] = cbo
+    # Allocation-method audit for the same report: how many lots carry their
+    # cohort's own origin split vs the port's all-time mix (an estimate).
+    cbom = build_current_by_origin_method(latest, cohort_dna, port_alltime_dna, gpmo)
+    if cbom:
+        monthly["current_by_origin_method"] = cbom
     data["monthly"] = monthly
     print(f"  → cohort outflow recomputed: +{added} month(s), "
           f"latest implied_outflow = {monthly['implied_outflow'][-1]['month_end']}")
@@ -1729,6 +1828,8 @@ def _merge_robusta(new: dict, old: dict) -> dict:
         new["monthly"]["implied_outflow"] = old["monthly"]["implied_outflow"]
     if not new["monthly"].get("current_by_origin") and (old.get("monthly") or {}).get("current_by_origin"):
         new["monthly"]["current_by_origin"] = old["monthly"]["current_by_origin"]
+    if not new["monthly"].get("current_by_origin_method") and (old.get("monthly") or {}).get("current_by_origin_method"):
+        new["monthly"]["current_by_origin_method"] = old["monthly"]["current_by_origin_method"]
 
     # latest_detail: only overwrite if the new run actually captured a
     # stock_report — otherwise keep the older one so the panel keeps showing
@@ -1839,7 +1940,13 @@ def run(days_back: int = 30, write: bool = True, merge: bool = True,
             if parsed is None:
                 arabica_errors.append(f"{d.isoformat()}: no file")
                 continue
-            arabica_snapshots.append(_arabica_snapshot(d, parsed))
+            snap = _arabica_snapshot(d, parsed)
+            unusable = _arabica_day_unusable(snap)
+            if unusable:
+                print(f"  ! [arabica] dropped {unusable}")
+                arabica_errors.append(unusable)
+                continue
+            arabica_snapshots.append(snap)
             arabica_latest = parsed
             arabica_latest_date = d
             arabica_source_url = url

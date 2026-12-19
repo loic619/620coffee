@@ -50,6 +50,12 @@ def month_iso_of(date_iso: str) -> str:
     return date_iso[:7]
 
 
+def months_between(earlier_iso: str, later_iso: str) -> int:
+    """Calendar months from one month_end to another (day ignored)."""
+    return ((int(later_iso[:4]) - int(earlier_iso[:4])) * 12
+            + int(later_iso[5:7]) - int(earlier_iso[5:7]))
+
+
 # ── Cohort DNA (per-port origin split per cohort month) ──────────────────────
 
 def build_cohort_dna(
@@ -146,10 +152,24 @@ def build_implied_outflow(
     this very interval (arrived AND left). Subtract it from `by_port` to get
     the legacy / pure outflow. The frontend uses it to split a window's
     gradings into pure "in" (stayed) vs "in & out" (graded then left).
+
+    Interval guard (register #401, watch 2026-11-23 stocks 2): an entry whose
+    previous report is more than one calendar month back (a missing ageing
+    report) carries `prev_month_end` and `months_elapsed`, because its outflow
+    spans that whole interval, not one month. Two reports in the same
+    calendar month cannot be paired at all: ValueError.
+
+    Unallocated volume (stocks 3): shrinkage at a port with neither a cohort
+    DNA nor a port all-time mix used to be dropped. It is now kept, in lots,
+    under `unallocated` {port: lots} (absent when zero), outside `by_port`.
     """
     if not age_reports:
         return []
     sorted_reps = sorted(age_reports, key=lambda r: r["month_end"])
+    for a, b in zip(sorted_reps, sorted_reps[1:]):
+        if months_between(a["month_end"], b["month_end"]) < 1:
+            raise ValueError(f"two ageing reports in one month: {a['month_end']} and "
+                             f"{b['month_end']} — implied outflow needs one report per month")
     port_alltime_dna = port_alltime_dna or {}
     gradings_per_port_month_origin = gradings_per_port_month_origin or {}
 
@@ -193,6 +213,7 @@ def build_implied_outflow(
         # new-cohort shrinkage only; everything else is legacy ("pure out").
         # `by_port_transit ⊆ by_port`, so pure_out = by_port − by_port_transit.
         port_origin_transit: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+        port_unallocated: dict[str, float] = defaultdict(float)
         # A "new cohort" first appears in RP_t — its `lp` is 0 because it
         # didn't exist in RP_{t-1}. The natural cohort_ids for this are
         # cur_month_iso (k=0 sources, e.g. the user's design example) and
@@ -221,6 +242,7 @@ def build_implied_outflow(
                     continue
                 dna = resolve_dna(port, cohort)
                 if not dna:
+                    port_unallocated[port] += shrink
                     continue
                 for origin, share in dna.items():
                     apportioned = shrink * share
@@ -229,14 +251,22 @@ def build_implied_outflow(
                         if is_transit:
                             port_origin_transit[port][origin] += apportioned
 
-        out.append({
+        entry = {
             "month_end": cur["month_end"],
             "by_port": {p: {o: round(v, 2) for o, v in od.items() if v > 0}
                         for p, od in port_origin_out.items() if od},
             # In & out subset (graded AND decertified inside this interval).
             "by_port_transit": {p: {o: round(v, 2) for o, v in od.items() if v > 0}
                                 for p, od in port_origin_transit.items() if od},
-        })
+        }
+        unalloc = {p: round(v, 2) for p, v in port_unallocated.items() if v > 0}
+        if unalloc:
+            entry["unallocated"] = unalloc
+        elapsed = months_between(prev["month_end"], cur["month_end"])
+        if elapsed != 1:
+            entry["prev_month_end"] = prev["month_end"]
+            entry["months_elapsed"] = elapsed
+        out.append(entry)
     return out
 
 
@@ -258,12 +288,38 @@ def build_current_by_origin(
         • the raw gradings lots cover less than the threshold of the
           bucket size (gradings event data too thin to trust).
     """
+    out: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    for port, origin, lots, _method in _apportion_current(
+        latest_report, cohort_dna, port_alltime_dna,
+        gradings_per_port_month_origin, dna_coverage_threshold,
+    ):
+        out[port][origin] += lots
+    return {p: {o: round(v, 2) for o, v in od.items() if v > 0}
+            for p, od in out.items() if od}
+
+
+# Allocation methods, in the order the fallback hierarchy tries them.
+METHOD_COHORT = "cohort_dna"        # the bucket's own cohort gradings split
+METHOD_PORT = "port_fallback"       # the port's all-time origin mix (estimate)
+METHOD_NONE = "unallocated"         # no DNA at all → origin "?"
+METHODS = (METHOD_COHORT, METHOD_PORT, METHOD_NONE)
+
+
+def _apportion_current(
+    latest_report: dict,
+    cohort_dna: dict,
+    port_alltime_dna: dict | None,
+    gradings_per_port_month_origin: dict | None,
+    dna_coverage_threshold: float,
+):
+    """Yield (port, origin, lots, method) for every allocated slice of the
+    latest ageing report. Shared by build_current_by_origin and
+    build_current_by_origin_method so the two can never disagree."""
     if not latest_report:
-        return {}
+        return
     port_alltime_dna = port_alltime_dna or {}
     gradings_per_port_month_origin = gradings_per_port_month_origin or {}
     me_iso = month_iso_of(latest_report["month_end"])
-    out: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
     for bucket in latest_report.get("valid", {}).get("buckets", []) or []:
         k = bucket.get("months_since_graded")
         if k is None or k < 0:
@@ -273,20 +329,62 @@ def build_current_by_origin(
             if mt <= 0:
                 continue
             lots = mt / 10.0
+            method = METHOD_COHORT
             dna = cohort_dna.get(port, {}).get(cohort, {})
             if dna:
                 graded_lots = sum(gradings_per_port_month_origin.get(port, {}).get(cohort, {}).values())
                 if graded_lots > 0 and lots > 0 and graded_lots < dna_coverage_threshold * lots:
                     dna = {}
             if not dna:
+                method = METHOD_PORT
                 dna = port_alltime_dna.get(port, {})
             if not dna:
-                out[port]["?"] += lots
+                yield port, "?", lots, METHOD_NONE
                 continue
             for origin, share in dna.items():
-                out[port][origin] += lots * share
-    return {p: {o: round(v, 2) for o, v in od.items() if v > 0}
-            for p, od in out.items() if od}
+                yield port, origin, lots * share, method
+
+
+def build_current_by_origin_method(
+    latest_report: dict,
+    cohort_dna: dict,
+    port_alltime_dna: dict | None,
+    gradings_per_port_month_origin: dict | None = None,
+    *,
+    dna_coverage_threshold: float = 0.5,
+) -> dict:
+    """How `current_by_origin` was allocated: lots per method, overall and
+    per origin, for the same latest ageing report.
+
+    `port_fallback` lots carry the port's all-time origin mix, not the
+    cohort's own — an estimate the UI must flag. `unallocated` lots sit
+    under origin "?". Returns {} when there is no report.
+
+    Shape: {"month_end": "YYYY-MM-DD",
+            "total_lots": float,
+            "by_method": {method: lots},
+            "by_origin": {origin: {method: lots}}}
+    """
+    if not latest_report:
+        return {}
+    by_method: dict[str, float] = {m: 0.0 for m in METHODS}
+    by_origin: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    for _port, origin, lots, method in _apportion_current(
+        latest_report, cohort_dna, port_alltime_dna,
+        gradings_per_port_month_origin, dna_coverage_threshold,
+    ):
+        by_method[method] += lots
+        by_origin[origin][method] += lots
+    total = sum(by_method.values())
+    if total <= 0:
+        return {}
+    return {
+        "month_end": latest_report["month_end"],
+        "total_lots": round(total, 2),
+        "by_method": {m: round(v, 2) for m, v in by_method.items()},
+        "by_origin": {o: {m: round(v, 2) for m, v in om.items() if v > 0}
+                      for o, om in by_origin.items()},
+    }
 
 
 # ── Port-level all-time DNA (fallback for cohorts predating gradings data) ──

@@ -1,6 +1,10 @@
 {
   "note": "Per-date tier-2 sweep resume points for the robusta stock report: the last HHMMSS already ruled out (404) and when (UTC). Written and read by fetch/publish_ice.py; an entry is cleared when its date is found.",
   "sweeps": {
+    "2026-11-16": {
+      "at": "2026-12-20T11:05:44+00:00",
+      "last_tried": "104816"
+    },
     "2026-12-07": {
       "at": "2026-12-16T20:05:56+00:00",
       "last_tried": "105959"

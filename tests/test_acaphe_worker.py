@@ -17,9 +17,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "fetch"))
 
 from scraper import acaphe_worker as aw
 
-# Thursday 2026-10-29 13:00 UTC: futures window. 05:00 UTC: VN window.
+# Thursday 2026-10-29 13:00 UTC: active window. 04:00 UTC: the 11:00 VN read.
 FUTURES_TS = datetime(2026, 10, 29, 13, 0, tzinfo=UTC).timestamp()
-VN_TS = datetime(2026, 10, 29, 5, 0, tzinfo=UTC).timestamp()
+VN_TS = datetime(2026, 10, 29, 4, 0, tzinfo=UTC).timestamp()
 SATURDAY_TS = datetime(2026, 10, 31, 13, 0, tzinfo=UTC).timestamp()
 
 VN_HIGH = ("09:46 29/10 (x) BMT bid 86000-86500 / offer 87000-87500 "
@@ -185,13 +185,6 @@ def test_backoff_doubles_and_is_capped():
     assert max(seen) <= 900 * 1.2
 
 
-def test_window_parsing():
-    w = aw.parse_window("1-5 08:00-20:00")
-    assert aw.in_window(w, datetime(2026, 10, 29, 8, 0, tzinfo=UTC))
-    assert not aw.in_window(w, datetime(2026, 10, 29, 20, 0, tzinfo=UTC))
-    assert not aw.in_window(w, datetime(2026, 10, 31, 12, 0, tzinfo=UTC))
-
-
 # ── session handling ──────────────────────────────────────────────────────────
 
 def test_logs_in_once_and_reuses_the_session(tmp_path):
@@ -206,12 +199,12 @@ def test_logs_in_once_and_reuses_the_session(tmp_path):
 def test_rejected_session_triggers_exactly_one_relogin(tmp_path):
     answers = [FakeResp(200, rows()), FakeResp(200, "No Permission"), FakeResp(200, rows())]
     w, clock, logins = make(tmp_path, answers)
-    w.poll_once(); clock.t += 300
+    w.poll_once(); clock.t += 200        # > idle expiry (120): an expiry, re-login at once
     w.poll_once(); clock.t += 5          # rejected -> cookies dropped
     w.poll_once()                         # re-login, then fetch OK
     assert len(logins) == 2
     assert w.stats["session_rejections"] == 1
-    assert w.stats["session_lifetimes_s"] == [305]
+    assert w.stats["session_lifetimes_s"] == [205]
 
 
 def test_working_session_taken_over_yields_before_relogin(tmp_path):
@@ -348,7 +341,7 @@ def test_vn_absent_injects_last_known_snapshot(tmp_path):
 
 
 def test_vn_unchanged_is_not_rewritten_every_tick(tmp_path):
-    w, clock, _ = make(tmp_path, [FakeResp(200, rows(vn_high=VN_HIGH)) for _ in range(5)], t=VN_TS, vn_refresh_s=900)
+    w, clock, _ = make(tmp_path, [FakeResp(200, rows(vn_high=VN_HIGH)) for _ in range(5)], vn_refresh_s=900)
     for _ in range(5):
         w.poll_once(); clock.t += 30
     assert w.stats["vn_publishes"] == 1
@@ -367,10 +360,12 @@ def test_stale_vn_alert_fires_once_and_sets_marker(tmp_path):
     assert json.loads(redis.store["vietnam_stale_alerted"])["date"] == "2026-10-29"
 
 
-def test_weekend_idle_mode_polls_slowly_and_does_not_publish(tmp_path):
-    w, _, _ = make(tmp_path, [FakeResp(200, rows())], t=SATURDAY_TS, idle_interval_s=300)
-    assert w.poll_once() == 300
-    assert w.r.live() is None and w.state == "idle"
+def test_weekend_is_silent_until_monday_vn_read(tmp_path):
+    w, _, logins = make(tmp_path, [FakeResp(200, rows())], t=SATURDAY_TS)
+    delay = w.poll_once()
+    # Sat 31 Oct 13:00 UTC -> Mon 2 Nov 04:00 UTC (11:00 Ho Chi Minh).
+    assert delay == datetime(2026, 11, 2, 4, 0, tzinfo=UTC).timestamp() - SATURDAY_TS
+    assert w.http.calls == 0 and logins == [] and w.r.live() is None and w.state == "sleeping"
 
 
 # ── single writer, shadow, shutdown ───────────────────────────────────────────
@@ -565,8 +560,8 @@ def test_rejection_at_maximum_age_is_an_expiry_not_a_takeover(tmp_path):
 
 def test_rejection_after_an_idle_gap_is_an_expiry(tmp_path):
     answers = [FakeResp(200, rows()), FakeResp(200, "No Permission")]
-    w, clock, _ = make(tmp_path, answers, t=SATURDAY_TS, yield_on_takeover_s=90)
-    w.poll_once(); clock.t += 300            # idle cadence
+    w, clock, _ = make(tmp_path, answers, yield_on_takeover_s=90)
+    w.poll_once(); clock.t += 200            # > idle expiry (120), < dead-after-idle (300)
     delay = w.poll_once()
     assert delay <= 5 and w.stats["expiries"] == 1 and w.stats["takeovers"] == 0
 
@@ -578,3 +573,180 @@ def test_young_active_session_rejected_still_yields(tmp_path):
     w.poll_once(); clock.t += 30
     w.poll_once(); clock.t += 30
     assert w.poll_once() == 90 and w.stats["takeovers"] == 1 and w.stats["expiries"] == 0
+
+
+# ── restart: the previous run's session expiring is not a takeover ───────────
+
+def test_restart_inherited_session_rejection_is_an_expiry_not_a_takeover(tmp_path):
+    # Measured 2026-12-21 11:31 UTC: one minute after a restart the inherited
+    # session was rejected, read as a takeover, and the worker yielded 90 s.
+    # Positive control: the SAME sequence without a restart still yields.
+    ctl, cclock, _ = make(tmp_path / "ctl", [FakeResp(200, rows()), FakeResp(200, rows()),
+                                             FakeResp(200, "No Permission")], yield_on_takeover_s=90)
+    ctl.poll_once(); cclock.t += 30
+    ctl.poll_once(); cclock.t += 30
+    assert ctl.poll_once() == 90 and ctl.stats["takeovers"] == 1
+
+    w1, _, logins1 = make(tmp_path, [FakeResp(200, rows())])
+    w1.poll_once()
+    assert len(logins1) == 1
+    w2, clock, logins2 = make(tmp_path, [FakeResp(200, rows()), FakeResp(200, rows()),
+                                         FakeResp(200, "No Permission"), FakeResp(200, rows())],
+                              t=FUTURES_TS + 30, yield_on_takeover_s=90)
+    w2.poll_once(); clock.t += 30            # inherited cookie works...
+    w2.poll_once(); clock.t += 30
+    delay = w2.poll_once()                   # ...then acaphe ends it
+    assert logins2 == [] and delay <= 5
+    assert w2.stats["expiries"] == 1 and w2.stats["takeovers"] == 0
+    clock.t += delay
+    w2.poll_once()                           # re-login at once (no previous login in this process)
+    assert len(logins2) == 1 and w2.state == "live"
+
+
+def test_restart_keeps_the_real_session_age_for_renewal(tmp_path):
+    w1, _, _ = make(tmp_path, [FakeResp(200, rows())], session_max_age_s=1800)
+    w1.poll_once()                                       # login at FUTURES_TS
+    w2, clock, logins2 = make(tmp_path, [FakeResp(200, rows())], t=FUTURES_TS + 120, session_max_age_s=1800)
+    assert w2.session_started_at == FUTURES_TS          # not reset to the restart time
+    w2.last_ok_ts = clock.t - 30                        # (polled recently, so not idle-dead)
+    clock.t = FUTURES_TS + 1800
+    w2.last_ok_ts = clock.t - 30
+    w2.poll_once()
+    assert w2.stats["session_refreshes"] == 1 and len(logins2) == 1
+
+
+def test_waking_after_silence_logs_in_without_a_doomed_request(tmp_path):
+    w, clock, logins = make(tmp_path, [FakeResp(200, rows()), FakeResp(200, rows())])
+    w.poll_once()
+    clock.t += 600                                       # > session_dead_after_idle_s (300)
+    w.poll_once()
+    assert len(logins) == 2 and w.http.calls == 2 and w.stats["session_rejections"] == 0
+
+
+# ── the schedule, end to end ─────────────────────────────────────────────────
+
+class _Timed(FakeHTTP):
+    def __init__(self, clock, vn_by_day=None):
+        super().__init__([])
+        self.clock, self.times, self.vn_by_day = clock, [], vn_by_day or {}
+
+    def get(self, url, timeout=None):
+        self.calls += 1
+        t = datetime.fromtimestamp(self.clock.t, UTC)
+        self.times.append(t)
+        vn = self.vn_by_day.get(t.date(), "acaphe()")
+        return FakeResp(200, rows(rc_last=str(4500 + self.calls % 7), vn_high=vn))
+
+
+def _simulate(tmp_path, start, end, vn_by_day=None, **cfg):
+    w, clock, logins = make(tmp_path, [], t=start.timestamp(), **cfg)
+    w.http = _Timed(clock, vn_by_day)
+    while clock.t < end.timestamp():
+        clock.t += w.poll_once()
+    return w, w.http.times, logins
+
+
+def _vn(d):
+    return f"09:30 {d.day:02d}/{d.month:02d} (x) BMT bid 86000-86500 / offer 87000-87500 HCM bid 88000-88500 / offer 89000-89500"
+
+
+@pytest.mark.parametrize("monday,open_utc,close_utc,close_read_utc", [
+    (datetime(2027, 1, 11, tzinfo=UTC), (9, 0), (18, 30), (19, 0)),     # winter
+    (datetime(2026, 7, 13, tzinfo=UTC), (8, 0), (17, 30), (18, 0)),     # summer
+    (datetime(2027, 3, 15, tzinfo=UTC), (8, 15), (17, 30), (18, 0)),    # New York EDT, London GMT
+])
+def test_a_week_of_requests_matches_the_schedule(tmp_path, monday, open_utc, close_utc, close_read_utc):
+    from datetime import timedelta as td
+    days = [(monday + td(days=i)).date() for i in range(5)]
+    w, times, _ = _simulate(tmp_path, monday - td(days=2), monday + td(days=7),
+                            vn_by_day={d: _vn(d) for d in days})
+    at = lambda d, hm: datetime(d.year, d.month, d.day, *hm, tzinfo=UTC)
+    for d in days:
+        today = [t for t in times if t.date() == d]
+        vn = [t for t in today if t < at(d, open_utc)]
+        active = [t for t in today if at(d, open_utc) <= t < at(d, close_utc)]
+        after = [t for t in today if t >= at(d, close_utc)]
+        assert vn == [at(d, (4, 0))], (d, vn)                       # exactly one VN read, 11:00 VN
+        assert after == [at(d, close_read_utc)], (d, after)         # exactly one close read
+        assert active[0] == at(d, open_utc) and len(active) >= 0.95 * (
+            (at(d, close_utc) - at(d, open_utc)).total_seconds() / 30)
+        assert len(vn) + len(active) + len(after) == len(today)
+    # Weekend either side: zero requests.
+    assert all(t.weekday() < 5 for t in times)
+
+
+def test_silence_writes_heartbeat_but_no_request_and_no_republish(tmp_path):
+    redis = FakeRedis()
+    # Tue 12 Jan 2027 19:00 UTC: the close read, then silent until 04:00.
+    w, clock, logins = make(tmp_path, [], t=datetime(2027, 1, 12, 19, 0, tzinfo=UTC).timestamp(), redis=redis)
+    w.http = _Timed(clock)
+    delay = w.poll_once()
+    assert w.http.calls == 1 and w.state == "sleeping"
+    live_before = redis.store["live_quotes"]
+    publishes = w.stats["publishes"] + w.stats["refreshes"]
+    w._wait_until(clock.t + delay)
+    assert w.http.calls == 1 and redis.store["live_quotes"] == live_before
+    assert w.stats["publishes"] + w.stats["refreshes"] == publishes
+    hb = json.loads(redis.store["acaphe_worker_heartbeat"])
+    assert hb["state"] == "sleeping" and hb["next_wake_utc"] == "2027-01-13T04:00:00+00:00"
+    assert hb["ts"] >= "2027-01-13T03:59"                      # kept beating all night
+    assert json.loads(live_before)["fetched_at"].startswith("2027-01-12T19:00")
+
+
+def test_close_read_is_published_even_when_unchanged(tmp_path):
+    t0 = datetime(2027, 1, 12, 18, 29, 30, tzinfo=UTC).timestamp()
+    w, clock, _ = make(tmp_path, [FakeResp(200, rows()), FakeResp(200, rows())], t=t0)
+    w.poll_once()                                   # last active poll
+    clock.t = datetime(2027, 1, 12, 19, 0, tzinfo=UTC).timestamp()
+    w.poll_once()                                   # close read, same quotes
+    assert w.r.live()["fetched_at"].startswith("2027-01-12T19:00")
+
+
+def test_restart_after_the_close_read_does_not_repeat_it(tmp_path):
+    t = datetime(2027, 1, 12, 19, 0, tzinfo=UTC).timestamp()
+    w1, _, _ = make(tmp_path, [FakeResp(200, rows())], t=t)
+    w1.poll_once()
+    w2, _, logins = make(tmp_path, [], t=t + 300)
+    w2.poll_once()
+    assert w2.http.calls == 0 and logins == [] and w2.state == "sleeping"
+
+
+def test_holiday_is_silent(tmp_path):
+    # Fri 25 Dec 2026: both exchanges shut.
+    w, times, _ = _simulate(tmp_path, datetime(2026, 12, 24, 20, 1, tzinfo=UTC),
+                            datetime(2026, 12, 28, 3, 0, tzinfo=UTC))
+    assert times == []
+
+
+# ── VN reads: dated keys and the 14:00 VN recheck ────────────────────────────
+
+def test_vn_quote_date():
+    now = datetime(2027, 1, 2, 4, 0, tzinfo=UTC)
+    assert aw.vn_quote_date("09:46 02/01", now) == "2027-01-02"
+    assert aw.vn_quote_date("18:35 31/12", now) == "2026-12-31"     # year boundary
+    assert aw.vn_quote_date(None, now) is None and aw.vn_quote_date("garbage", now) is None
+
+
+def test_vn_read_writes_a_dated_key_with_ttl(tmp_path):
+    redis = FakeRedis()
+    w, _, _ = make(tmp_path, [FakeResp(200, rows(vn_high=VN_HIGH))], t=VN_TS, redis=redis)
+    w.poll_once()
+    dated = [c for c in redis.log if c[0] == "SET" and c[1] == "vietnam_last:2026-10-29"]
+    assert len(dated) == 1 and dated[0][3:] == ("EX", 21 * 86400)
+    assert json.loads(dated[0][2]) == json.loads(redis.store["vietnam_last"])
+    assert "2026-10-29:vn_recheck" in w.reads_done        # today's quote in: no recheck
+
+
+def test_stale_vn_at_11_triggers_one_recheck_at_14(tmp_path):
+    # Mon 2 Nov 2026 11:00 VN still shows Saturday's quote.
+    sat = "18:35 31/10 (x) BMT bid 86000-86500 / offer 87000-87500 HCM bid 88000-88500 / offer 89000-89500"
+    mon = sat.replace("18:35 31/10", "13:10 02/11")
+    w, clock, _ = make(tmp_path, [FakeResp(200, rows(vn_high=sat)), FakeResp(200, rows(vn_high=mon))],
+                       t=datetime(2026, 11, 2, 4, 0, tzinfo=UTC).timestamp())
+    delay = w.poll_once()
+    assert clock.t + delay == datetime(2026, 11, 2, 7, 0, tzinfo=UTC).timestamp()    # 14:00 VN
+    assert "vietnam_last:2026-10-31" in w.r.store
+    clock.t += delay
+    delay = w.poll_once()
+    assert "vietnam_last:2026-11-02" in w.r.store and w.http.calls == 2
+    assert clock.t + delay == datetime(2026, 11, 2, 9, 0, tzinfo=UTC).timestamp()    # then the open

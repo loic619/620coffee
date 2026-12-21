@@ -62,9 +62,12 @@ def test_autumn_transition_london_moves_first():
 
 # ── weekends and holidays ────────────────────────────────────────────────────
 
-def test_weekend_has_no_event():
-    assert plan_hours(date(2027, 1, 16)) == (None, None, None, None)
+def test_saturday_has_the_vn_reads_only_and_sunday_nothing():
+    sat = s.day_plan(date(2027, 1, 16))
+    assert plan_hours(date(2027, 1, 16)) == ("04:00", None, None, None)
+    assert hm(sat.vn_recheck) == "07:00"
     assert plan_hours(date(2027, 1, 17)) == (None, None, None, None)
+    assert s.day_plan(date(2027, 1, 17)).vn_recheck is None
 
 
 def test_both_exchanges_shut_is_a_silent_day():
@@ -111,9 +114,13 @@ def test_boundaries_of_an_ordinary_winter_day():
     assert p.mode == "sleeping" and p.next_wake == utc(2027, 1, 13, 4)
 
 
-def test_friday_close_read_then_silent_until_monday_vn_read():
+def test_friday_close_read_then_saturday_vn_read_then_silent_until_monday():
     done = {"2027-01-15:close_read"}
     p = s.phase_at(utc(2027, 1, 15, 19, 1), done)
+    assert p.mode == "sleeping" and p.next_wake == utc(2027, 1, 16, 4) and p.next_event == "vn_read"
+    assert s.phase_at(utc(2027, 1, 16, 4), done).mode == "vn_read"
+    done |= {"2027-01-16:vn_read", "2027-01-16:vn_recheck"}
+    p = s.phase_at(utc(2027, 1, 16, 4, 1), done)
     assert p.mode == "sleeping" and p.next_wake == utc(2027, 1, 18, 4) and p.next_event == "vn_read"
 
 
@@ -132,5 +139,8 @@ def test_vn_recheck_never_runs_into_the_open():
 
 def test_christmas_is_skipped():
     p = s.phase_at(utc(2026, 12, 24, 19, 30), {"2026-12-24:close_read"})
-    # Fri 25 shut on both sides; Mon 28 London shut, New York open.
+    # Fri 25 shut on both sides: the next event is Saturday's VN read.
+    assert p.next_wake == utc(2026, 12, 26, 4) and p.next_event == "vn_read"
+    # Mon 28 London shut, New York open.
+    p = s.phase_at(utc(2026, 12, 26, 8, 0), {"2026-12-24:close_read"})
     assert p.next_wake == utc(2026, 12, 28, 4) and p.next_event == "vn_read"

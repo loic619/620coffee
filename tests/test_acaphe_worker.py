@@ -659,7 +659,7 @@ def test_a_week_of_requests_matches_the_schedule(tmp_path, monday, open_utc, clo
     from datetime import timedelta as td
     days = [(monday + td(days=i)).date() for i in range(5)]
     w, times, _ = _simulate(tmp_path, monday - td(days=2), monday + td(days=7),
-                            vn_by_day={d: _vn(d) for d in days})
+                            vn_by_day={d: _vn(d) for d in days + [(monday + td(days=k)).date() for k in (-2, 5)]})
     at = lambda d, hm: datetime(d.year, d.month, d.day, *hm, tzinfo=UTC)
     for d in days:
         today = [t for t in times if t.date() == d]
@@ -671,8 +671,11 @@ def test_a_week_of_requests_matches_the_schedule(tmp_path, monday, open_utc, clo
         assert active[0] == at(d, open_utc) and len(active) >= 0.95 * (
             (at(d, close_utc) - at(d, open_utc)).total_seconds() / 30)
         assert len(vn) + len(active) + len(after) == len(today)
-    # Weekend either side: zero requests.
-    assert all(t.weekday() < 5 for t in times)
+    # Saturdays: exactly one 11:00 VN read (today's quote, so no recheck);
+    # Sundays: zero requests.
+    for sat in (monday - td(days=2), monday + td(days=5)):
+        assert [t for t in times if t.date() == sat.date()] == [at(sat.date(), (4, 0))], sat
+    assert [t for t in times if t.weekday() == 6] == []
 
 
 def test_silence_writes_heartbeat_but_no_request_and_no_republish(tmp_path):
@@ -713,9 +716,11 @@ def test_restart_after_the_close_read_does_not_repeat_it(tmp_path):
 
 def test_holiday_is_silent(tmp_path):
     # Fri 25 Dec 2026: both exchanges shut.
+    # Fri 25: nothing. Sat 26: the VN reads (acaphe serves no VN bids here,
+    # so the 14:00 VN recheck runs too). Sun 27: nothing.
     w, times, _ = _simulate(tmp_path, datetime(2026, 12, 24, 20, 1, tzinfo=UTC),
                             datetime(2026, 12, 28, 3, 0, tzinfo=UTC))
-    assert times == []
+    assert times == [datetime(2026, 12, 26, 4, 0, tzinfo=UTC), datetime(2026, 12, 26, 7, 0, tzinfo=UTC)]
 
 
 # ── VN reads: dated keys and the 14:00 VN recheck ────────────────────────────

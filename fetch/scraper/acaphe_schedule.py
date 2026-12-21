@@ -20,8 +20,10 @@ both DST regimes and the weeks where London and New York disagree are exact:
               the closing price and the day's full prints are captured;
   sleeping    everything else: no request to acaphe at all, no login.
 
-A day with both exchanges shut (weekend, Christmas, Good Friday...) has no
-event at all. A day with one exchange shut keeps the other's hours.
+Saturday has the two VN reads only (acaphe publishes Saturday VN quotes;
+added 2026-12-21). Sunday, and a weekday with both exchanges shut
+(Christmas, Good Friday...), have no event at all. A day with one exchange
+shut keeps the other's hours.
 
 In UTC on an ordinary day: vn_read 04:00 (vn_recheck 07:00 if needed); active 09:00-18:30 and close_read
 19:00 in winter; active 08:00-17:30 and close_read 18:00 in summer; active
@@ -69,6 +71,10 @@ class DayPlan:
 
 
 def day_plan(d: date) -> DayPlan:
+    if d.weekday() == 5:
+        # Saturday: acaphe publishes Saturday VN quotes (the VN market trades),
+        # so the VN reads run; no futures polling, no close read.
+        return DayPlan(d, vn_read=_utc(d, HO_CHI_MINH, VN_READ), vn_recheck=_utc(d, HO_CHI_MINH, VN_RECHECK))
     us, eu = cal.is_business_day(d, "us"), cal.is_business_day(d, "eu")
     if not (us or eu):
         return DayPlan(d)
@@ -101,16 +107,16 @@ def phase_at(now: datetime, done: set[str] | frozenset[str] = frozenset(), grace
     upcoming: list[tuple[datetime, str]] = []
     for off in range(-1, horizon_days):
         p = day_plan(now.date() + timedelta(days=off))
-        if p.open is None:
-            continue
         for kind, t in ((VN_READ_MODE, p.vn_read), (VN_RECHECK_MODE, p.vn_recheck), (CLOSE_READ, p.close_read)):
             key = read_key(p.day, kind)
-            if key in done:
+            if t is None or key in done:
                 continue
             if t <= now < t + grace:
                 return Phase(kind, key=key, until=t + grace)
             if t > now:
                 upcoming.append((t, kind))
+        if p.open is None:
+            continue
         if p.open <= now < p.close:
             return Phase(ACTIVE, until=p.close)
         if p.open > now:

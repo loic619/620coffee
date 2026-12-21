@@ -173,8 +173,9 @@ full holidays from `fetch/scraper/ice_calendar.py` (ported from 619's
 
 New York on EDT while London is still on GMT (mid-March, late October):
 active 08:15-17:30, close read 18:00. A day with one exchange shut keeps the
-other's hours (London only: 09:00-17:30 London). Both shut, and weekends:
-nothing. Outside these events the worker sends **no request and no login**,
+other's hours (London only: 09:00-17:30 London). Saturday: the VN read and
+VN recheck only (acaphe publishes Saturday VN quotes), no futures polling,
+no close read. Sunday, and weekdays with both exchanges shut: nothing. Outside these events the worker sends **no request and no login**,
 and re-publishes nothing (`live_quotes` keeps the close read's true
 `fetched_at`). The heartbeat keeps going every 30 s with state `sleeping`,
 `next_wake_utc` and `next_event`. `live_quotes` is written in the active

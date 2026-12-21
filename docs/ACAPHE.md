@@ -110,7 +110,7 @@ cut over. It is a loop around the same parsing and validation: `transform`,
 | Concern | `--once` tick (GitHub Actions) | V2 worker |
 |---|---|---|
 | Session | new runner every tick; cached cookie in Redis, rejected on practically every tick (PR #28), so ~1 Playwright login per tick | one `requests.Session` (keep-alive); login only when acaphe answers `No Permission`; cookie kept in a 0600 file on the VPS, not in Redis |
-| Cadence | 15 min (cron + cron-job.org) | `ACAPHE_POLL_INTERVAL_S` (default 30 s) inside the windows, 300 s outside |
+| Cadence | 15 min (cron + cron-job.org) | `ACAPHE_POLL_INTERVAL_S` (default 30 s) from the first ICE open to the NY close, one close read, one 11:00 VN read; silent otherwise (see "Market-hours schedule") |
 | Failures | exit 1 | 429 honours `Retry-After`; 403 backs off without re-login (WAF/geo is not a session problem); 5xx/network capped exponential backoff with jitter; login spaced >= 120 s; rejection right after a login = credentials/account problem, backs off 5 min+ |
 | Publication | every tick | on a meaningful change (technical timestamps excluded), plus an unchanged re-publish every `ACAPHE_REFRESH_UNCHANGED_S` (60 s) so `fetched_at` keeps meaning "feed alive" for 619's 7.02 checker and the panel |
 | Ordering | n/a | `seq` (fetch time, ms) written with a Lua guard: Redis refuses a snapshot older than the stored one |
@@ -152,9 +152,53 @@ unchanged; it is re-written on a change or every 15 min while acaphe
 publishes VN bids (the old tick wrote it every 15 min too), and the
 `vietnam_stale_alerted` once-per-weekday marker keeps its meaning.
 
-Windows: `live_quotes` is written only inside `ACAPHE_FUTURES_WINDOW_UTC`
-(default Mon-Fri 08:00-20:00 UTC, the old trading cron); in the VN window
-(00:00-08:00) only `vietnam_last` - the old `ACAPHE_VN_ONLY` semantics.
+`vietnam_last:<YYYY-MM-DD>` (added 2026-12-21): the same payload as
+`vietnam_last`, keyed by the quote's VN trading date (from acaphe's
+`local_time`), TTL 21 days, written with every `vietnam_last` write. 619's
+2.04 persists every dated key it has not stored yet, so a day its once-a-day
+sample misses is no longer lost when the next quote overwrites the key.
+
+### Market-hours schedule (owner decision 2026-12-21)
+
+`fetch/scraper/acaphe_schedule.py`, exchange-local times through zoneinfo,
+full holidays from `fetch/scraper/ice_calendar.py` (ported from 619's
+`backend/contract_dates.py`; early closes not modelled):
+
+| Event | Rule | Winter (UTC) | Summer (UTC) |
+|---|---|---|---|
+| VN read | 11:00 Asia/Ho_Chi_Minh, once | 04:00 | 04:00 |
+| VN recheck | 14:00 Asia/Ho_Chi_Minh, only if 11:00 still showed an older day's VN quote | 07:00 | 07:00 |
+| Active (30 s) | earlier of 09:00 London / 04:15 New York → 13:30 New York | 09:00-18:30 | 08:00-17:30 |
+| Close read | 30 min after the close, once | 19:00 | 18:00 |
+
+New York on EDT while London is still on GMT (mid-March, late October):
+active 08:15-17:30, close read 18:00. A day with one exchange shut keeps the
+other's hours (London only: 09:00-17:30 London). Saturday: the VN read and
+VN recheck only (acaphe publishes Saturday VN quotes), no futures polling,
+no close read. Sunday, and weekdays with both exchanges shut: nothing. Outside these events the worker sends **no request and no login**,
+and re-publishes nothing (`live_quotes` keeps the close read's true
+`fetched_at`). The heartbeat keeps going every 30 s with state `sleeping`,
+`next_wake_utc` and `next_event`. `live_quotes` is written in the active
+window and by the close read; the VN reads write only `vietnam_last` (the old
+VN-only semantics). A scheduled read stays pending for
+`ACAPHE_SCHEDULED_READ_GRACE_S` (3600 s), retried with the normal backoff,
+and done reads are persisted (`schedule.json`) so a restart never repeats
+one. Waking after silence, a session idle for more than
+`ACAPHE_SESSION_DEAD_AFTER_IDLE_S` (300 s) is dropped and the worker logs in
+directly instead of spending a request on a certain refusal.
+
+Why a VN recheck: in 619's `acaphe_quotes_archive.json` (48 weekday quotes,
+Aug-Dec 2026, read at ~15:30 VN) the day's last VN update was at or before
+11:00 VN 20 times, 14:00 37 times, 15:00 47 times; Monday reads often still
+showed Saturday's quote. The active window (from 15:00/16:00 VN) also reads
+the VN block, so later updates still reach `vietnam_last` and the dated key.
+
+`1.10 tradespread` (619, 09:55, 14:05, 18:50 UTC): the first two fall in the
+active window and the worker yields to them as before. In winter 18:50 UTC
+falls between the NY close (18:30) and the close read (19:00): the worker
+is not logged in then, and its 19:00 login would only cut a tradespread run
+GitHub delivered more than 10 min late. Overnight the worker holds no
+session at all, so late-delivered tradespread runs are no longer kicked.
 
 ### Deployment
 
@@ -279,6 +323,14 @@ So the worker now tells them apart:
 
 The login count does not change (one per ~30 min while polling); what goes
 away is the 90 s pause and the failed poll before each re-login.
+
+**Restart (fixed 2026-12-21).** Measured at 11:31 UTC that day: one minute
+after a restart, the session inherited from the previous run was rejected,
+read as a takeover, and the worker yielded 90 s. A restart reset the
+session's age to zero, so neither expiry rule could fire. Now the login time
+and last good poll are persisted (`session.json`), so the max-age renewal
+still fires on time, and any rejection of an inherited session is
+`session_expired` (`inherited: true`): re-login at once, never a yield.
 
 ### Licensing and permitted use - to confirm before production and before raising the rate
 

@@ -44,6 +44,12 @@ BOOK_TICK_URL (619's /api/watch/book/tick) with Bearer BOOK_TICK_TOKEN, so
 The same nudge as acaphe_poller._tick_book (619 #2151), which only runs on the
 --once path. Off when either value is unset and in shadow runs.
 
+Schedule (owner decision 2026-12-21, `acaphe_schedule.py`): polled only from
+the first ICE coffee open to the New York close, plus ONE close read 30 min
+after it and ONE read at 11:00 Vietnam time for the VN local prices. Silent
+otherwise - no request, no login, no re-publish - while the heartbeat keeps
+going with state `sleeping` and `next_wake_utc`.
+
 Usage:
     python -m scraper.acaphe_worker            # from fetch/
 """
@@ -59,7 +65,7 @@ import sys
 import threading
 import time
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import requests
@@ -72,6 +78,7 @@ _STATE_DEFAULT = Path(__file__).resolve().parents[2] / "_stage" / "acaphe-worker
 os.environ.setdefault("ACAPHE_STAGE_DIR", os.environ.get("ACAPHE_STATE_DIR", str(_STATE_DEFAULT)))
 
 from scraper import acaphe_poller as ap  # noqa: E402
+from scraper import acaphe_schedule as sched  # noqa: E402
 
 # Text acaphe serves (HTTP 200) when the session cookie is not accepted.
 AUTH_MARKERS = ("no permission",)
@@ -93,26 +100,21 @@ def _env_bool(name: str, default: bool) -> bool:
     return default if v is None else v.strip().lower() in ("1", "true", "yes", "on")
 
 
-def parse_window(spec: str) -> tuple[set[int], int, int]:
-    """'1-5 08:00-20:00' -> ({0..4}, 480, 1200): ISO weekdays (1=Mon) and
-    [start, end) minutes of the UTC day."""
-    days_s, hours_s = spec.split()
-    d0, d1 = (int(x) for x in days_s.split("-"))
-    h0, h1 = hours_s.split("-")
-    to_min = lambda hm: int(hm.split(":")[0]) * 60 + int(hm.split(":")[1])
-    return {d - 1 for d in range(d0, d1 + 1)}, to_min(h0), to_min(h1)
-
-
-def in_window(window: tuple[set[int], int, int], now: datetime) -> bool:
-    days, start, end = window
-    minute = now.hour * 60 + now.minute
-    return now.weekday() in days and start <= minute < end
+# Settings of the pre-2026-12-21 fixed UTC windows. Ignored now (the schedule
+# is acaphe_schedule's); a value still set in acaphe.env is reported once.
+RETIRED_ENV = ("ACAPHE_IDLE_INTERVAL_S", "ACAPHE_FUTURES_WINDOW_UTC", "ACAPHE_VN_WINDOW_UTC")
 
 
 @dataclass
 class Config:
-    interval_s: float = 30.0            # polling interval inside an active window
-    idle_interval_s: float = 300.0      # outside both windows (nights, weekends)
+    interval_s: float = 30.0            # polling interval inside the active window
+    # A scheduled read (close, 11:00 VN) stays pending this long after its
+    # time, retried with the normal backoff, before it is given up.
+    scheduled_read_grace_s: float = 3600.0
+    # A session unused this long is certainly dead (acaphe's idle timeout is
+    # under 5 min, measured 2026-12-04): on waking, log in directly instead of
+    # sending a request certain to be refused.
+    session_dead_after_idle_s: float = 300.0
     heartbeat_s: float = 30.0
     refresh_unchanged_s: float = 60.0   # re-publish an unchanged snapshot this often
     min_publish_interval_s: float = 0.0 # throttle for changed snapshots (0 = every change)
@@ -150,8 +152,6 @@ class Config:
     publish: bool = True
     alerts: bool = True
     capture_raw_every_s: float = 0.0    # >0: keep a private raw sample this often
-    futures_window: str = "1-5 08:00-20:00"
-    vn_window: str = "1-5 00:00-08:00"
     worker_id: str = field(default_factory=socket.gethostname)
     state_dir: Path = _STATE_DEFAULT
 
@@ -159,7 +159,9 @@ class Config:
     def from_env(cls) -> Config:
         c = cls()
         c.interval_s = _env_float("ACAPHE_POLL_INTERVAL_S", c.interval_s, 1.0)
-        c.idle_interval_s = _env_float("ACAPHE_IDLE_INTERVAL_S", c.idle_interval_s, 1.0)
+        c.scheduled_read_grace_s = _env_float("ACAPHE_SCHEDULED_READ_GRACE_S", c.scheduled_read_grace_s, 60.0)
+        c.session_dead_after_idle_s = _env_float("ACAPHE_SESSION_DEAD_AFTER_IDLE_S",
+                                                 c.session_dead_after_idle_s, 0.0)
         c.heartbeat_s = _env_float("ACAPHE_HEARTBEAT_S", c.heartbeat_s, 5.0)
         c.refresh_unchanged_s = _env_float("ACAPHE_REFRESH_UNCHANGED_S", c.refresh_unchanged_s, 1.0)
         c.min_publish_interval_s = _env_float("ACAPHE_MIN_PUBLISH_INTERVAL_S", c.min_publish_interval_s)
@@ -173,8 +175,6 @@ class Config:
         c.key_prefix = os.environ.get("ACAPHE_KEY_PREFIX", "")
         c.publish = _env_bool("ACAPHE_PUBLISH", True)
         c.alerts = _env_bool("ACAPHE_ALERTS", not c.key_prefix)  # no alerts from shadow runs
-        c.futures_window = os.environ.get("ACAPHE_FUTURES_WINDOW_UTC", c.futures_window)
-        c.vn_window = os.environ.get("ACAPHE_VN_WINDOW_UTC", c.vn_window)
         c.worker_id = os.environ.get("ACAPHE_WORKER_ID", c.worker_id)
         c.state_dir = Path(os.environ.get("ACAPHE_STATE_DIR", str(c.state_dir)))
         c.book_tick_url = os.environ.get("BOOK_TICK_URL", "").strip()
@@ -246,6 +246,29 @@ def quote_fingerprint(data: dict) -> str:
 def vn_fingerprint(viet: dict) -> str:
     core = {k: v for k, v in viet.items() if k not in NON_MEANINGFUL_VN_FIELDS}
     return hashlib.sha256(json.dumps(core, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
+VN_DATED_TTL_S = 21 * 86400
+
+
+def vn_quote_date(local_time: str | None, now: datetime) -> str | None:
+    """The VN trading date of a quote, from acaphe's `local_time` ("HH:MM
+    DD/MM", Vietnam time, no year). The year is the one that puts the date
+    on or before today in Ho Chi Minh City (a 31/12 quote read on 2 Jan is
+    last year's). None when the stamp is missing or unparseable."""
+    try:
+        dd, mm = (int(x) for x in str(local_time).split()[1].split("/"))
+    except (IndexError, ValueError):
+        return None
+    today = now.astimezone(sched.HO_CHI_MINH).date()
+    for year in (today.year, today.year - 1, today.year - 4):
+        try:
+            d = date(year, mm, dd)
+        except ValueError:
+            continue
+        if d <= today:
+            return d.isoformat()
+    return None
 
 
 def next_backoff(previous_s: float, base_s: float, cap_s: float, rng: random.Random | None = None) -> float:
@@ -328,8 +351,6 @@ class AcapheWorker:
         self.stop = threading.Event()
         self._sleep = sleeper or (lambda s: self.stop.wait(s))
         self.rng = rng or random.Random()
-        self.fw = parse_window(cfg.futures_window)
-        self.vw = parse_window(cfg.vn_window)
         p = cfg.key_prefix
         self.k_live, self.k_live_seq = f"{p}{ap.REDIS_KEY}", f"{p}{ap.REDIS_KEY}:seq"
         self.k_vn, self.k_vn_alert = f"{p}vietnam_last", f"{p}{ap.VN_ALERT_KEY}"
@@ -338,8 +359,18 @@ class AcapheWorker:
         self.cookie_file = cfg.state_dir / "cookies.json"
         self.last_good_file = cfg.state_dir / "last_good.json"
         self.status_file = cfg.state_dir / "status.json"
+        self.session_file = cfg.state_dir / "session.json"    # login time + last good poll
+        self.schedule_file = cfg.state_dir / "schedule.json"  # scheduled reads already done
+        # schedule
+        self.phase: sched.Phase | None = None
+        self.reads_done: set[str] = set()
+        self._logged_wake: datetime | None = None
         # session + counters
         self.cookies: dict | None = None
+        # True while the cookies are the ones restored from a previous run:
+        # acaphe may end that session at any moment (its ~30 min lifetime runs
+        # from a login this process never saw), so a rejection is an expiry.
+        self.session_inherited = False
         self.session_started_at: float | None = None
         self.session_ok_polls = 0
         self.last_ok_ts = 0.0
@@ -363,6 +394,7 @@ class AcapheWorker:
         self.last_fetch_ok_at: str | None = None
         self.last_published_at: str | None = None
         self.last_e2e_ms: float | None = None
+        self.vn_quote_date: str | None = None   # VN trading date of the last VN quote read
         self.vn_cache: dict | None = None
         self.vn_cache_ts = 0.0
         self.vn_last_fp: str | None = None
@@ -388,9 +420,21 @@ class AcapheWorker:
             if self.cookie_file.exists():
                 self.cookies = json.loads(self.cookie_file.read_text())
                 self.http.cookies.update(self.cookies)
+                self.session_inherited = True
                 self.session_started_at = self.clock()
+                if self.session_file.exists():
+                    meta = json.loads(self.session_file.read_text())
+                    # The real login time, so the max-age renewal still fires
+                    # on schedule after a restart (it used to restart at 0).
+                    self.session_started_at = float(meta.get("login_at") or self.session_started_at)
+                    self.last_ok_ts = float(meta.get("last_ok_at") or 0.0)
         except Exception as e:  # noqa: BLE001
             log("state_restore_failed", "warning", what="cookies", error=repr(e))
+        try:
+            if self.schedule_file.exists():
+                self.reads_done = set(json.loads(self.schedule_file.read_text()).get("done") or [])
+        except Exception as e:  # noqa: BLE001
+            log("state_restore_failed", "warning", what="schedule", error=repr(e))
         try:
             if self.last_good_file.exists():
                 lg = json.loads(self.last_good_file.read_text())
@@ -404,6 +448,9 @@ class AcapheWorker:
         tmp.write_text(json.dumps(obj, ensure_ascii=False, default=str))
         os.chmod(tmp, 0o600)
         os.replace(tmp, path)
+
+    def _write_session_meta(self) -> None:
+        self._write_private(self.session_file, {"login_at": self.session_started_at, "last_ok_at": self.last_ok_ts})
 
     # ── session ──────────────────────────────────────────────────────────────
     def _playwright_login(self) -> dict:
@@ -431,7 +478,9 @@ class AcapheWorker:
         self.http.cookies.update(cookies)
         self.session_started_at = now
         self.session_ok_polls = 0
+        self.session_inherited = False
         self._write_private(self.cookie_file, cookies)
+        self._write_session_meta()
         log("login_ok", cookie_names=sorted(cookies.keys()), logins_total=self.stats["logins"])
         return True
 
@@ -457,8 +506,21 @@ class AcapheWorker:
         """One iteration. Returns the delay before the next one."""
         now_ts = self.clock()
         now = datetime.fromtimestamp(now_ts, UTC)
-        mode = "futures" if in_window(self.fw, now) else "vn" if in_window(self.vw, now) else "idle"
-        interval = self.cfg.interval_s if mode != "idle" else self.cfg.idle_interval_s
+        ph = sched.phase_at(now, self.reads_done, self.cfg.scheduled_read_grace_s)
+        if ph.mode == sched.SLEEPING:
+            return self._sleep_until(ph, now_ts)
+        if self.phase is None or self.phase.mode == sched.SLEEPING or self.phase.key != ph.key:
+            log("wake", phase=ph.mode, read=ph.key, until_utc=ph.until.isoformat() if ph.until else None)
+        self.phase = ph
+        interval = self.cfg.interval_s
+
+        dead_after = self.cfg.session_dead_after_idle_s
+        if self.cookies and self.last_ok_ts and dead_after > 0 and now_ts - self.last_ok_ts >= dead_after:
+            # Unused longer than acaphe's idle timeout (after a night's
+            # silence, a long backoff, a restart): the session is dead. Log in
+            # directly rather than spend a request on a certain refusal.
+            log("session_dropped_idle", idle_s=round(now_ts - self.last_ok_ts))
+            self.cookies = None
 
         max_age = self.cfg.session_max_age_s
         if (self.cookies and max_age > 0 and self.session_started_at
@@ -481,6 +543,7 @@ class AcapheWorker:
             age = round(now_ts - self.session_started_at) if self.session_started_at else None
             log("session_rejected", "warning", session_age_s=age, ok_polls_in_session=self.session_ok_polls,
                 status=out.status)
+            inherited = self.session_inherited
             self.cookies = None  # next iteration logs in (subject to min spacing)
             self.state = "reauth"
             if self.session_ok_polls == 0 and self.stats["logins"] and age is not None and age < 60:
@@ -489,14 +552,19 @@ class AcapheWorker:
                 self.state = "auth_failed"
                 return self._fail("auth_after_login", base=300)
             gap = now_ts - self.last_ok_ts if self.last_ok_ts else None
-            expired = ((max_age > 0 and (age is None or age >= max_age))
+            expired = (inherited
+                       or (max_age > 0 and (age is None or age >= max_age))
                        or (gap is not None and self.cfg.session_idle_expiry_s > 0
                            and gap > self.cfg.session_idle_expiry_s))
-            if self.session_ok_polls > 0 and expired:
-                # acaphe ended the session itself (lifetime or idle timeout):
-                # nobody to yield to, log back in straight away.
+            if expired and (self.session_ok_polls > 0 or inherited):
+                # acaphe ended the session itself (lifetime or idle timeout),
+                # or it is the previous run's session, whose real age this
+                # process cannot know (2026-12-21 11:31 UTC: one minute after
+                # a restart, that expiry was read as a takeover and cost a
+                # 90 s yield). Nobody to yield to: log back in straight away.
                 self.stats["expiries"] += 1
-                log("session_expired", session_age_s=age, since_last_ok_s=None if gap is None else round(gap))
+                log("session_expired", session_age_s=age, since_last_ok_s=None if gap is None else round(gap),
+                    inherited=inherited)
                 return min(interval, 5.0)
             if self.session_ok_polls > 0 and self.cfg.yield_on_takeover_s > 0:
                 # A session that worked was taken over by another login.
@@ -513,6 +581,7 @@ class AcapheWorker:
 
         self.session_ok_polls += 1
         self.last_ok_ts = now_ts
+        self._write_session_meta()
         self.consecutive_failures = 0
         self.backoff_s = 0.0
         self.login_failures = 0
@@ -529,12 +598,45 @@ class AcapheWorker:
             self.stats["degraded"] += 1
             self.state = "degraded"
             log("payload_degraded", "warning", reasons=reasons)
-        elif mode != "futures":
-            self.state = "vn_only" if mode == "vn" else "idle"
-        else:
+        elif ph.mode == sched.ACTIVE:
             self.state = "live"
             self._maybe_publish(data, now, now_ts, t_fetch)
-        return interval
+        elif ph.mode == sched.CLOSE_READ:
+            # The day's closing snapshot: written even if unchanged, since its
+            # fetched_at is a real read (the old 60 s refresh is not).
+            self._maybe_publish(data, now, now_ts, t_fetch, force=True)
+        if ph.mode == sched.ACTIVE:
+            return interval
+        # One answered read completes the event, degraded or not: a degraded
+        # payload is never published (the last good one stays), and retrying
+        # it every 30 s for an hour would turn one read into a hundred.
+        # The 11:00 VN read only feeds vietnam_last (above), as the old VN
+        # window did: live_quotes keeps the previous close's snapshot.
+        done = {ph.key}
+        vn_today = now.astimezone(sched.HO_CHI_MINH).date().isoformat()
+        fresh_vn = self.vn_quote_date == vn_today
+        if ph.mode == sched.VN_READ_MODE and fresh_vn:
+            # Today's VN quote is in: the 14:00 VN recheck is not needed.
+            done.add(sched.read_key(now.date(), sched.VN_RECHECK_MODE))
+        self.vn_quote_date = None   # judged per read, never carried over
+        self.reads_done = set(sorted(self.reads_done | done)[-30:])
+        self._write_private(self.schedule_file, {"done": sorted(self.reads_done)})
+        log("scheduled_read_done", read=ph.key, status=status, vn_quote_today=fresh_vn,
+            vn_bids=bool((data.get("vietnam") or {}).get("bmt_bid") or (data.get("vietnam") or {}).get("hcm_bid")))
+        return self._sleep_until(sched.phase_at(now, self.reads_done, self.cfg.scheduled_read_grace_s), now_ts)
+
+    def _sleep_until(self, ph: sched.Phase, now_ts: float) -> float:
+        """Silent until the next scheduled event: no request, no login, no
+        re-publish. The heartbeat keeps running (state `sleeping`,
+        `next_wake_utc`), so silence is never mistaken for a dead worker."""
+        if ph.mode != sched.SLEEPING:
+            return 1.0  # another event is already due (back-to-back reads)
+        self.phase = ph
+        self.state = "sleeping"
+        if ph.next_wake != self._logged_wake:
+            self._logged_wake = ph.next_wake
+            log("sleeping", next_wake_utc=ph.next_wake.isoformat(), next_event=ph.next_event)
+        return max(1.0, ph.next_wake.timestamp() - now_ts)
 
     def _fail(self, kind: str, base: float) -> float:
         self.consecutive_failures += 1
@@ -547,15 +649,15 @@ class AcapheWorker:
         return self.backoff_s
 
     # ── publication ──────────────────────────────────────────────────────────
-    def _maybe_publish(self, data: dict, now: datetime, now_ts: float, t_fetch: float) -> None:
+    def _maybe_publish(self, data: dict, now: datetime, now_ts: float, t_fetch: float, force: bool = False) -> None:
         fp = quote_fingerprint(data)
         changed = fp != self.last_fp
         since = now_ts - self.last_publish_ts
         if changed:
-            if since < self.cfg.min_publish_interval_s:
+            if since < self.cfg.min_publish_interval_s and not force:
                 return
             self.last_change_at = now.isoformat()
-        elif since < self.cfg.refresh_unchanged_s:
+        elif since < self.cfg.refresh_unchanged_s and not force:
             return
         if not (self.cfg.publish and self.lease_held and self.r.configured):
             self.last_fp = fp
@@ -626,17 +728,26 @@ class AcapheWorker:
     def _handle_vn(self, data: dict, now: datetime, now_ts: float) -> None:
         viet = data.get("vietnam") or {}
         if viet.get("bmt_bid") or viet.get("hcm_bid"):
-            fp = vn_fingerprint(viet)
+            qdate = vn_quote_date(viet.get("local_time"), now)
+            self.vn_quote_date = qdate
+            fp = vn_fingerprint(viet) + (qdate or "")   # a new day's quote is a change even at equal prices
             snapshot = {**viet, "saved_at": data["fetched_at"]}
             vn_changed = fp != self.vn_last_fp
             if vn_changed or now_ts - self.vn_last_pub_ts >= self.cfg.vn_refresh_s:
                 if self.cfg.publish and self.lease_held and self.r.configured:
                     try:
-                        self.r.cmd("SET", self.k_vn, json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")))
+                        body = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":"))
+                        self.r.cmd("SET", self.k_vn, body)
+                        # One key per VN trading date (TTL 21 days): 619's
+                        # 2.04 persists every date it has not stored yet, so
+                        # a day its once-a-day sample misses is no longer lost
+                        # when the next quote overwrites vietnam_last.
+                        if qdate:
+                            self.r.cmd("SET", f"{self.k_vn}:{qdate}", body, "EX", VN_DATED_TTL_S)
                         self.vn_last_fp, self.vn_last_pub_ts = fp, now_ts
                         self.stats["vn_publishes"] += 1
                         log("vn_published", bmt_bid=viet.get("bmt_bid"), hcm_bid=viet.get("hcm_bid"),
-                            usd_vnd=viet.get("usd_vnd"), changed=vn_changed)
+                            usd_vnd=viet.get("usd_vnd"), quote_date=qdate, changed=vn_changed)
                     except Exception as e:  # noqa: BLE001
                         log("redis_vn_publish_failed", "error", error=repr(e)[:200])
                 self.vn_cache, self.vn_cache_ts = snapshot, now_ts
@@ -731,6 +842,9 @@ class AcapheWorker:
             "ts": datetime.fromtimestamp(now_ts, UTC).isoformat(), "engine": ENGINE,
             "worker": self.cfg.worker_id, "state": final_state or self.state,
             "lease_held": self.lease_held, "interval_s": self.cfg.interval_s,
+            "phase": self.phase.mode if self.phase else None,
+            "next_wake_utc": self.phase.next_wake.isoformat() if self.phase and self.phase.next_wake else None,
+            "next_event": self.phase.next_event if self.phase else None,
             "last_fetch_ok_at": self.last_fetch_ok_at, "last_change_at": self.last_change_at,
             "last_published_at": self.last_published_at, "last_e2e_ms": self.last_e2e_ms,
             "consecutive_failures": self.consecutive_failures, "backoff_s": round(self.backoff_s, 1),
@@ -748,7 +862,7 @@ class AcapheWorker:
                 self.r.cmd("SET", self.k_hb, json.dumps(hb, separators=(",", ":")), "EX", ttl)
             except Exception as e:  # noqa: BLE001
                 log("heartbeat_failed", "warning", error=repr(e)[:200])
-        log("heartbeat", **{k: hb[k] for k in ("state", "lease_held", "polls", "ok", "logins", "publishes",
+        log("heartbeat", **{k: hb[k] for k in ("state", "next_wake_utc", "lease_held", "polls", "ok", "logins", "publishes",
                                               "refreshes", "book_ticks", "book_tick_failures", "session_age_s",
                                               "latency_ms_p50", "redis_commands")})
 
@@ -830,6 +944,9 @@ def main() -> int:
     redis = Upstash(ap.UPSTASH_URL, ap.UPSTASH_TOKEN)
     if not redis.configured:
         log("redis_not_configured", "warning", note="running without publishing")
+    retired = [k for k in RETIRED_ENV if os.environ.get(k)]
+    if retired:
+        log("config_ignored", "warning", keys=retired, note="the schedule is acaphe_schedule's (exchange hours)")
     with SingleInstance(cfg.state_dir / "worker.lock"):
         w = AcapheWorker(cfg, redis)
         for sig in (signal.SIGTERM, signal.SIGINT):

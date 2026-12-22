@@ -617,8 +617,26 @@ VN_ALERT_KEY         = "vietnam_stale_alerted"  # {"date": "YYYY-MM-DD", "saved_
 VN_ALERT_TTL_S       = 7 * 24 * 3600            # outlives any weekend; never needed longer
 
 
+def _is_vn_holiday(d: date) -> bool:
+    """Vietnamese public day off (619 register #454; table in vn_holidays.py).
+
+    The VN window (00:00-07:59 UTC = 07:00-14:59 ICT) lies inside one calendar
+    day in both zones, so the UTC date is the Vietnamese date for this purpose.
+    """
+    fetch_dir = str(Path(__file__).resolve().parents[1])
+    if fetch_dir not in sys.path:
+        sys.path.insert(0, fetch_dir)
+    from scraper.vn_holidays import is_vn_holiday
+    return is_vn_holiday(d)
+
+
+def _is_vn_business_day(d: date) -> bool:
+    return d.weekday() < 5 and not _is_vn_holiday(d)
+
+
 def _weekday_hours_between(start: datetime, end: datetime) -> float:
-    """Hours between two aware datetimes, not counting Saturday/Sunday (UTC)."""
+    """Hours between two aware datetimes, not counting Saturday/Sunday (UTC)
+    nor Vietnamese public holidays (Tet and the rest, register #454)."""
     if end <= start:
         return 0.0
     total = 0.0
@@ -627,14 +645,14 @@ def _weekday_hours_between(start: datetime, end: datetime) -> float:
         next_midnight = datetime.combine(cursor.date() + timedelta(days=1),
                                          datetime.min.time(), tzinfo=UTC)
         segment_end = min(next_midnight, end)
-        if cursor.weekday() < 5:
+        if _is_vn_business_day(cursor.date()):
             total += (segment_end - cursor).total_seconds() / 3600
         cursor = segment_end
     return total
 
 
 def _in_vn_window(now: datetime) -> bool:
-    return now.weekday() < 5 and now.hour in VN_WINDOW_UTC_HOURS
+    return _is_vn_business_day(now.date()) and now.hour in VN_WINDOW_UTC_HOURS
 
 
 def _vn_absent_alert(last_vn: dict | None, now: datetime, alerted_on: str | None = None) -> str:
@@ -660,9 +678,10 @@ def _vn_absent_alert(last_vn: dict | None, now: datetime, alerted_on: str | None
         age_h = _weekday_hours_between(saved, now)
         if age_h > VN_MAX_AGE_H:
             today = now.date().isoformat()
-            if alerted_on == today or now.weekday() >= 5:
+            if alerted_on == today or not _is_vn_business_day(now.date()):
                 why = (f"already failed a tick on {today}" if alerted_on == today
-                       else "weekend tick; the next weekday fails again if still stale")
+                       else "weekend or Vietnamese public holiday; the next VN "
+                            "business day fails again if still stale")
                 print(f"::warning::vietnam_last is {age_h:.1f} weekday hours old "
                       f"(saved_at {saved_raw}, limit {VN_MAX_AGE_H} h) and acaphe "
                       f"served no VN bids on this tick — not failing: {why}")

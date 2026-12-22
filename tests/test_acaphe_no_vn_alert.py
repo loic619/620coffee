@@ -221,7 +221,7 @@ def test_stale_on_friday_is_not_re_alerted_on_the_weekend_but_is_on_monday(store
     assert _run_once() == 1
     poller["now"] = datetime(2026, 11, 28, 3, 30, tzinfo=UTC)  # Saturday dispatch
     assert _run_once() == 0
-    assert "weekend tick" in capsys.readouterr().out
+    assert "weekend or Vietnamese public holiday" in capsys.readouterr().out
     poller["now"] = datetime(2026, 11, 30, 0, 7, tzinfo=UTC)   # Monday
     assert _run_once() == 1
 

@@ -1,14 +1,14 @@
 {
   "dataset": "ice.certified_stocks_arabica",
   "ok": true,
-  "fetched_at": "2026-12-23T09:02:09Z",
+  "fetched_at": "2026-12-24T09:15:57Z",
   "payload": "certified_stocks_arabica_latest.json",
-  "sha256": "9746d9ef593a20d7ba8f7083d9ac5907600326e6f7c9e5df3e0865cad070803f",
-  "bytes": 41180,
+  "sha256": "21b12b3ee963fe0f449e73d2c5a321ecc6f8cab0f524c0be28382db6bb43e91d",
+  "bytes": 41156,
   "snapshots": 3,
   "window": {
-    "start": "2026-12-18",
-    "end": "2026-12-22"
+    "start": "2026-12-21",
+    "end": "2026-12-23"
   },
   "errors": [],
   "dropped_fields": [
@@ -18,6 +18,6 @@
     "snapshots.[].parse_issues",
     "snapshots.[].passed_text"
   ],
-  "trimmed_before": "2026-12-10",
+  "trimmed_before": "2026-12-11",
   "trimmed_records": {}
 }

@@ -1,11 +1,11 @@
 {
  "as_of": "2026-12-23",
  "daily_fetched": [
-  "2026-12-21",
   "2026-12-22",
-  "2026-12-23"
+  "2026-12-23",
+  "2026-12-24"
  ],
- "generated_at": "2026-12-24T10:18:24+00:00",
+ "generated_at": "2026-12-25T11:27:59+00:00",
  "latest_detail": {
   "stock_report": {
    "cut_off_date": "2026-12-22",
@@ -109,15 +109,7 @@
  },
  "recent_activity": {
   "grading_appeals": [],
-  "grading_overview": [
-   {
-    "date": "2026-12-21",
-    "forecast_lots": 30,
-    "queue_lots": 0,
-    "report_date": "2026-12-21",
-    "total_pending_lots": 30
-   }
-  ],
+  "grading_overview": [],
   "gradings": [
    {
     "date": "2026-12-22",
@@ -161,32 +153,6 @@
   "tenders": []
  },
  "snapshots": [
-  {
-   "by_port_lots": {
-    "AMS": 0,
-    "ANT": 5063,
-    "BAR": 0,
-    "BRE": 0,
-    "FEL": 0,
-    "HAM": 0,
-    "LEH": 0,
-    "LIV": 0,
-    "LON": 1050,
-    "NOR": 0,
-    "ROT": 0,
-    "TRI": 0
-   },
-   "cut_off_date": "2026-12-20",
-   "date": "2026-12-21",
-   "lots_bought_today": 0,
-   "lots_graded_today": 0,
-   "lots_sold_today": 0,
-   "non_tend_lots": 15,
-   "suspended_lots": 4,
-   "tenders_today": 0,
-   "total_bags_60kg_equivalent": 1018833,
-   "total_lots_certified": 6113
-  },
   {
    "by_port_lots": {
     "AMS": 0,

@@ -1,11 +1,11 @@
 {
  "as_of": "2026-12-31",
  "daily_fetched": [
-  "2026-12-29",
   "2026-12-30",
-  "2026-12-31"
+  "2026-12-31",
+  "2027-01-01"
  ],
- "generated_at": "2027-01-01T10:20:06+00:00",
+ "generated_at": "2027-01-02T11:34:52+00:00",
  "latest_detail": {
   "stock_report": {
    "cut_off_date": "2026-12-30",
@@ -113,58 +113,6 @@
   "gradings": [],
   "infested_warrants": [],
   "iss_recv_daily": [
-   {
-    "date": "2026-12-29",
-    "delivery_date": "2026-12-29",
-    "grand_total": {
-     "bought": 9,
-     "sold": 9
-    },
-    "members": [
-     {
-      "code": "ADU",
-      "rows": [
-       {
-        "bought": 2,
-        "origin": "Brazilian Conillon",
-        "sold": 0
-       }
-      ],
-      "total_bought": 2,
-      "total_sold": 0
-     },
-     {
-      "code": "ICS",
-      "rows": [
-       {
-        "bought": 4,
-        "origin": "Brazilian Conillon",
-        "sold": 7
-       },
-       {
-        "bought": 2,
-        "origin": "Indonesia",
-        "sold": 2
-       }
-      ],
-      "total_bought": 6,
-      "total_sold": 9
-     },
-     {
-      "code": "ITL",
-      "rows": [
-       {
-        "bought": 1,
-        "origin": "Brazilian Conillon",
-        "sold": 0
-       }
-      ],
-      "total_bought": 1,
-      "total_sold": 0
-     }
-    ],
-    "report_date": "2026-12-29"
-   },
    {
     "date": "2026-12-30",
     "delivery_date": "2026-12-30",
@@ -282,56 +230,6 @@
   ],
   "tenders": [
    {
-    "business_date": "2026-12-29",
-    "by_origin": [
-     {
-      "origin": "Brazilian Conillon",
-      "originals_month": 149,
-      "originals_today": 7,
-      "retenders_month": 0,
-      "retenders_today": 0
-     },
-     {
-      "origin": "Indonesia",
-      "originals_month": 72,
-      "originals_today": 2,
-      "retenders_month": 0,
-      "retenders_today": 0
-     }
-    ],
-    "date": "2026-12-29",
-    "delivery_period": "2027-01",
-    "grand_totals": {
-     "original_substitutions": 0,
-     "original_substitutions_month": 0,
-     "originals": 9,
-     "originals_month": 221,
-     "originals_rejected": 0,
-     "originals_rejected_month": 0,
-     "originals_substituted": 0,
-     "originals_substituted_month": 0,
-     "originals_withdrawn": 0,
-     "originals_withdrawn_month": 0,
-     "retender_substitutions": 0,
-     "retender_substitutions_month": 0,
-     "retenders": 0,
-     "retenders_month": 0,
-     "retenders_rejected": 0,
-     "retenders_rejected_month": 0,
-     "retenders_substituted": 0,
-     "retenders_substituted_month": 0,
-     "retenders_withdrawn": 0,
-     "retenders_withdrawn_month": 0
-    },
-    "report_date": "2026-12-29",
-    "totals_today": {
-     "originals": 9,
-     "originals_month": 221,
-     "retenders": 0,
-     "retenders_month": 0
-    }
-   },
-   {
     "business_date": "2026-12-30",
     "by_origin": [
      {
@@ -434,32 +332,6 @@
   ]
  },
  "snapshots": [
-  {
-   "by_port_lots": {
-    "AMS": 0,
-    "ANT": 4871,
-    "BAR": 0,
-    "BRE": 0,
-    "FEL": 0,
-    "HAM": 0,
-    "LEH": 0,
-    "LIV": 0,
-    "LON": 1050,
-    "NOR": 0,
-    "ROT": 0,
-    "TRI": 0
-   },
-   "cut_off_date": "2026-12-28",
-   "date": "2026-12-29",
-   "lots_bought_today": 9,
-   "lots_graded_today": 0,
-   "lots_sold_today": 9,
-   "non_tend_lots": 10,
-   "suspended_lots": 4,
-   "tenders_today": 9,
-   "total_bags_60kg_equivalent": 986833,
-   "total_lots_certified": 5921
-  },
   {
    "by_port_lots": {
     "AMS": 0,
